@@ -15,7 +15,7 @@ class Location extends Model
     protected function casts(): array
     {
         return [
-            'coordinates' => PointCast::class,
+            'location' => PointCast::class,
         ];
     }
 
