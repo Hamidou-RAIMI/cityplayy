@@ -62,11 +62,11 @@ Route::middleware(['auth', 'check.role:super_admin'])->group(function () {
     Route::put('/admin/mairies/{mairie}', [AdminDashboardController::class, 'update'])->name('admin.mairies.update');
     Route::delete('/admin/mairies/{mairie}', [AdminDashboardController::class, 'destroy'])->name('admin.mairies.destroy');
 
-    Route::get('/admin/utilisateurs', function () { return Inertia::render('Admin/Users'); })->name('admin.users');
-    Route::get('/admin/villes', function () { return Inertia::render('Admin/Cities'); })->name('admin.cities');
+    Route::get('/admin/utilisateurs', [AdminDashboardController::class, 'users'])->name('admin.users');
+    Route::get('/admin/villes', [AdminDashboardController::class, 'cities'])->name('admin.cities');
     Route::get('/admin/jeux-globaux', function () { return Inertia::render('Admin/GlobalGames'); })->name('admin.global-games');
     Route::get('/admin/abonnements', function () { return Inertia::render('Admin/Subscriptions'); })->name('admin.subscriptions');
-    Route::get('/admin/analytics', function () { return Inertia::render('Admin/Analytics'); })->name('admin.analytics');
+    Route::get('/admin/analytics', [AdminDashboardController::class, 'analytics'])->name('admin.analytics');
     Route::get('/admin/securite', function () { return Inertia::render('Admin/Security'); })->name('admin.security');
     Route::get('/admin/parametres', function () { return Inertia::render('Admin/Settings'); })->name('admin.settings');
 });
@@ -84,6 +84,7 @@ Route::middleware(['auth', 'check.role:mairie'])->group(function () {
     Route::middleware(['force.password.change'])->group(function () {
         Route::get('/mairie/dashboard', [MairieController::class, 'dashboard'])->name('mairie.dashboard');
         Route::get('/mairie/lieux', [MairieController::class, 'locations'])->name('mairie.locations');
+        // Route::get('/mairie/enigmes', [MairieController::class, 'enigmas'])->name('mairie.enigmas.create');
         Route::get('/mairie/enigmes', [MairieController::class, 'enigmas'])->name('mairie.enigmas');
         Route::get('/mairie/parcours', [MairieController::class, 'games'])->name('mairie.games');
         Route::get('/mairies/parcours', [MairieController::class, 'games'])->name('mairie.games.create');

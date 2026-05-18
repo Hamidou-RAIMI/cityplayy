@@ -11,7 +11,13 @@ use Illuminate\Support\Facades\DB;
 class Location extends Model
 {
     use HasFactory;
-
+protected $fillable = [
+    'name',
+    'order',
+    'description',
+    'environment_id',
+    'location'
+];
     protected function casts(): array
     {
         return [
