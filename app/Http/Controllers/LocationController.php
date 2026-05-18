@@ -7,11 +7,25 @@ use App\Models\Location;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class LocationController extends Controller
 {
-    public function store(Request $request, Environment $environment): RedirectResponse
+    /**
+     * Afficher le formulaire de création de lieu (Mairie)
+     */
+    public function create(): Response
+    {
+        return Inertia::render('Mairie/Locations/Create');
+    }
+
+    /**
+     * Sauvegarder un nouveau lieu pour l'environnement de la mairie
+     */
+    public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -21,18 +35,69 @@ class LocationController extends Controller
             'longitude' => ['required', 'numeric', 'between:-180,180'],
         ]);
 
+        // On récupère automatiquement l'environnement de la mairie connectée
+        $environment = Environment::where('mairie_id', Auth::id())->firstOrFail();
+
         $environment->locations()->create([
             'name' => $validated['name'],
             'order' => $validated['order'],
             'description' => $validated['description'],
-            'coordinates' => DB::raw("ST_GeomFromText('POINT({$validated['longitude']} {$validated['latitude']})')"),
+            // Utilisation du nom exact de ta colonne : coordinates
+            'coordinates' => DB::raw("ST_GeomFromText('POINT({$validated['longitude']} {$validated['latitude']})', 4326)"),
         ]);
 
         return redirect()
-            ->route('environments.locations.index', $environment)
+            ->route('mairie.dashboard')
             ->with('success', 'Lieu créé avec succès.');
     }
 
+    /**
+     * Afficher le formulaire de création d'énigme (Mairie)
+     */
+    public function createEnigma(): Response
+    {
+        // Récupère l'environnement de la mairie pour n'afficher que ses lieux
+        $environment = Environment::where('mairie_id', Auth::id())->firstOrFail();
+        
+        $locations = Location::where('environment_id', $environment->id)
+            ->select('id', 'name')
+            ->get();
+        
+        return Inertia::render('Mairie/Enigmas/Create', [
+            'locations' => $locations
+        ]);
+    }
+
+    /**
+     * Sauvegarder l'énigme en base de données
+     */
+    public function storeEnigma(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'location_id' => ['required', 'integer', 'exists:locations,id'],
+            'difficulty' => ['required', 'string'],
+            'question_text' => ['required', 'string'],
+            'hint_text' => ['required', 'string'],
+        ]);
+
+        DB::table('enigmas')->insert([
+            'location_id' => $validated['location_id'],
+            'difficulty' => $validated['difficulty'],
+            'question_text' => $validated['question_text'],
+            'hint_text' => $validated['hint_text'],
+            'question_image' => 'images/enigmas/default.jpg',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return redirect()
+            ->route('mairie.dashboard')
+            ->with('success', 'Énigme créée avec succès.');
+    }
+
+    /**
+     * Ton système Anti-Cheat de validation GPS (Inchangé, garde tes paramètres exacts)
+     */
     public function validatePosition(Request $request): JsonResponse
     {
         $validated = $request->validate([

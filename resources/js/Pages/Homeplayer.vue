@@ -1,3 +1,90 @@
+<script setup>
+import { computed, onMounted, ref } from 'vue';
+import { router } from '@inertiajs/vue3';
+
+const userPseudo = ref('Aventurier');
+const levelBadge = ref(7);
+const citiesExplored = ref(4);
+const puzzlesSolved = ref(28);
+const activeChallenges = ref(2);
+const inviteCode = ref('');
+const selectedMode = ref('solo');
+const selectedLocomotion = ref('pieds');
+const selectedTime = ref(20);
+const isModalOpen = ref(false);
+const cities = ref([]);
+const selectedCity = ref(null);
+const selectedDifficulty = ref('1');
+
+const difficulties = ref([
+  { value: 'enfant', label: 'Enfant' },
+  { value: '1', label: 'Force 1' },
+  { value: '2', label: 'Force 2' },
+  { value: '3', label: 'Force 3' },
+]);
+
+const selectedCityName = computed(() => cities.value.find(city => city.id === selectedCity.value)?.name || 'Aucune');
+const difficultyLabel = computed(() => difficulties.value.find(level => level.value === selectedDifficulty.value)?.label || 'Enfant');
+
+onMounted(async () => {
+  try {
+    const response = await fetch('/api/villes', {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+      },
+      credentials: 'include',
+    });
+
+    if (!response.ok) {
+      throw new Error('Erreur lors du chargement des villes');
+    }
+
+    const data = await response.json();
+    cities.value = data;
+    if (!selectedCity.value && data.length > 0) {
+      selectedCity.value = data[0].id;
+    }
+  } catch (error) {
+    console.error('Impossible de charger les villes :', error);
+  }
+});
+
+function handleLogout() {
+  console.log('Déconnexion demandée');
+}
+
+function handleStartGame() {
+  isModalOpen.value = true;
+}
+
+function confirmAndStart() {
+  if (!selectedCity.value) return;
+
+  router.post('/api/game/start', {
+    mode: selectedMode.value,
+    locomotion: selectedLocomotion.value,
+    time: selectedTime.value,
+    city_id: selectedCity.value,
+    difficulty: selectedDifficulty.value,
+  }, {
+    onSuccess: () => {
+      isModalOpen.value = false;
+    },
+    onError: (errors) => {
+      console.error('Erreur lors du lancement :', errors);
+    },
+  });
+}
+
+function handleJoinTeam() {
+  console.log('Rejoindre une équipe avec', inviteCode.value);
+}
+
+function handleViewChallenges() {
+  console.log('Voir les défis en cours');
+}
+</script>
 <template>
     <AuthenticatedLayout>
   <div class="min-h-screen bg-slate-950 text-white px-4 py-6 relative">
@@ -160,90 +247,4 @@
   </AuthenticatedLayout>
 </template>
 
-<script setup>
-import { computed, onMounted, ref } from 'vue';
-import { router } from '@inertiajs/vue3';
 
-const userPseudo = ref('Aventurier');
-const levelBadge = ref(7);
-const citiesExplored = ref(4);
-const puzzlesSolved = ref(28);
-const activeChallenges = ref(2);
-const inviteCode = ref('');
-const selectedMode = ref('solo');
-const selectedLocomotion = ref('pieds');
-const selectedTime = ref(20);
-const isModalOpen = ref(false);
-const cities = ref([]);
-const selectedCity = ref(null);
-const selectedDifficulty = ref('1');
-
-const difficulties = ref([
-  { value: 'enfant', label: 'Enfant' },
-  { value: '1', label: 'Force 1' },
-  { value: '2', label: 'Force 2' },
-  { value: '3', label: 'Force 3' },
-]);
-
-const selectedCityName = computed(() => cities.value.find(city => city.id === selectedCity.value)?.name || 'Aucune');
-const difficultyLabel = computed(() => difficulties.value.find(level => level.value === selectedDifficulty.value)?.label || 'Enfant');
-
-onMounted(async () => {
-  try {
-    const response = await fetch('/api/villes', {
-      method: 'GET',
-      headers: {
-        Accept: 'application/json',
-      },
-      credentials: 'include',
-    });
-
-    if (!response.ok) {
-      throw new Error('Erreur lors du chargement des villes');
-    }
-
-    const data = await response.json();
-    cities.value = data;
-    if (!selectedCity.value && data.length > 0) {
-      selectedCity.value = data[0].id;
-    }
-  } catch (error) {
-    console.error('Impossible de charger les villes :', error);
-  }
-});
-
-function handleLogout() {
-  console.log('Déconnexion demandée');
-}
-
-function handleStartGame() {
-  isModalOpen.value = true;
-}
-
-function confirmAndStart() {
-  if (!selectedCity.value) return;
-
-  router.post('/api/game/start', {
-    mode: selectedMode.value,
-    locomotion: selectedLocomotion.value,
-    time: selectedTime.value,
-    city_id: selectedCity.value,
-    difficulty: selectedDifficulty.value,
-  }, {
-    onSuccess: () => {
-      isModalOpen.value = false;
-    },
-    onError: (errors) => {
-      console.error('Erreur lors du lancement :', errors);
-    },
-  });
-}
-
-function handleJoinTeam() {
-  console.log('Rejoindre une équipe avec', inviteCode.value);
-}
-
-function handleViewChallenges() {
-  console.log('Voir les défis en cours');
-}
-</script>

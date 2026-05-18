@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AdminDashboardController;
 use App\Http\Controllers\Api\GameController;
+use App\Http\Controllers\Api\GameController as ApiGameController;
 use App\Http\Controllers\CityDashboardController;
 use App\Http\Controllers\LocationController;
 use App\Http\Controllers\MairieController;
@@ -10,7 +11,10 @@ use App\Http\Controllers\TeamController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
-Route::redirect('/', '/login');
+
+Route::get('/', function () {
+    return Inertia::render('Welcome');
+});
 
 // -------------------------------------------------------------
 // ESPACE JOUEUR
@@ -24,6 +28,31 @@ Route::middleware(['auth', 'check.role:joueur'])->group(function () {
     Route::get('/notifications', [PlayerController::class, 'notifications'])->name('player.notifications');
     Route::get('/profil', [PlayerController::class, 'profile'])->name('player.profile');
     Route::get('/game', [PlayerController::class, 'home'])->name('player.game');
+});
+// -------------------------------------------------------------
+// ESPACE JOUEUR (Mobile) - Fichiers dans Pages/player/
+// -------------------------------------------------------------
+Route::middleware(['auth'])->group(function () {
+
+
+    Route::get('/dashboard', function () {
+        return Inertia::render('Player/Dashboard');
+    })->name('player.dashboard');
+
+    Route::get('/home', function () {
+        return Inertia::render('Player/Homeplayer');
+    })->name('player.home');
+
+    Route::get('/game', function () {
+        return Inertia::render('Player/ActiveGame');
+    })->name('player.game');
+
+    Route::get('/game/success', function () {
+        return Inertia::render('Player/GameSuccess');
+    })->name('player.success');
+
+    Route::post('/api/game/start', [ApiGameController::class, 'startGame'])->name('game.start');
+    Route::post('/api/game/verify', [ApiGameController::class, 'verifyLocation'])->name('game.verify');
 });
 
 // -------------------------------------------------------------

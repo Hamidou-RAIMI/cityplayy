@@ -1,6 +1,49 @@
+<script setup>
+import { ref } from 'vue';
+import { router } from '@inertiajs/vue3';
+
+const cities = ref([
+  { id: 1, name: 'Cotonou', region: 'Littoral', description: 'Découverte urbaine entre lagune et marchés colorés.' },
+  { id: 2, name: 'Ouidah', region: 'Atlantique', description: 'Chemin historique, monuments et énigmes culturelles.' },
+]);
+
+const selectedCity = ref(cities.value[0]?.id || null);
+
+const nearbyQuests = ref([
+  { id: 11, title: 'La place des ancêtres', city_id: 1, distance: 180, steps: 5, type: 'Histoire' },
+  { id: 12, title: 'Secret du village de pêcheurs', city_id: 1, distance: 420, steps: 6, type: 'Aventure' },
+]);
+
+function selectCity(id) {
+  selectedCity.value = id;
+}
+
+function refresh() {
+  // placeholder : charger de nouvelles quêtes depuis l'API
+}
+
+function startQuest(cityId) {
+  router.get('/home', { city_id: cityId });
+}
+
+function viewDetails(id) {
+  router.get(`/quests/${id}`);
+}
+function logout() {
+  router.post(route('logout'));
+}
+</script>
 <template>
+  
   <div class="min-h-screen bg-slate-950 text-white px-4 py-6">
+    
     <div class="max-w-5xl mx-auto space-y-6">
+      <button 
+  @click="logout" 
+  class="text-xs bg-red-500/10 text-red-400 border border-red-500/20 px-4 py-2 rounded-xl hover:bg-red-500 hover:text-white transition"
+>
+  Déconnexion
+</button>
       <header class="flex items-end justify-between">
         <div>
           <p class="text-xs uppercase tracking-[0.35em] text-neutral-500">Parcours joueur</p>
@@ -62,35 +105,3 @@
   </div>
 </template>
 
-<script setup>
-import { ref } from 'vue';
-import { router } from '@inertiajs/vue3';
-
-const cities = ref([
-  { id: 1, name: 'Cotonou', region: 'Littoral', description: 'Découverte urbaine entre lagune et marchés colorés.' },
-  { id: 2, name: 'Ouidah', region: 'Atlantique', description: 'Chemin historique, monuments et énigmes culturelles.' },
-]);
-
-const selectedCity = ref(cities.value[0]?.id || null);
-
-const nearbyQuests = ref([
-  { id: 11, title: 'La place des ancêtres', city_id: 1, distance: 180, steps: 5, type: 'Histoire' },
-  { id: 12, title: 'Secret du village de pêcheurs', city_id: 1, distance: 420, steps: 6, type: 'Aventure' },
-]);
-
-function selectCity(id) {
-  selectedCity.value = id;
-}
-
-function refresh() {
-  // placeholder : charger de nouvelles quêtes depuis l'API
-}
-
-function startQuest(cityId) {
-  router.get('/home', { city_id: cityId });
-}
-
-function viewDetails(id) {
-  router.get(`/quests/${id}`);
-}
-</script>

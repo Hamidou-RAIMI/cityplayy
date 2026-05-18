@@ -1,3 +1,86 @@
+<script setup>
+import { computed, ref } from 'vue';
+
+const currentCity = ref('Nice');
+const timer = ref(18 * 60 + 42); // 18:42 restants
+const enigmaTitle = ref('Trouve le monument historique aux trois arches édifié en 1848...');
+const enigmaDescription = ref(
+  'Repère un lieu dans le quartier historique, observe les trois arches et vérifie les inscriptions gravées sur la pierre.'
+);
+
+const unlockedHints = ref([
+  { id: 1, number: 1, locked: false, text: 'Cherche le monument près de la rivière.' },
+  { id: 2, number: 2, locked: false, text: 'Le lieu est proche d’un grand escalier en pierre.' },
+  { id: 3, number: 3, locked: true, text: 'Cette zone cache une inscription ancienne.' },
+  { id: 4, number: 4, locked: true, text: 'Regarde sous le porche principal pour plus de détails.' },
+]);
+
+const actionHint = ref('Appuie pour valider ta position et recevoir le prochain objectif.');
+
+const unlockedCount = computed(() => unlockedHints.value.filter(hint => !hint.locked).length);
+
+const formattedTimer = computed(() => {
+  const minutes = Math.floor(timer.value / 60).toString().padStart(2, '0');
+  const seconds = (timer.value % 60).toString().padStart(2, '0');
+  return `${minutes}:${seconds}`;
+});
+
+function handleAbandonGame() {
+  console.log('Abandon de la partie demandé');
+}
+
+function verifyLocation() {
+  actionHint.value = 'Activation du GPS...';
+
+  if (!navigator.geolocation) {
+    actionHint.value = 'Géolocalisation non supportée par ton navigateur.';
+    return;
+  }
+
+  navigator.geolocation.getCurrentPosition(
+    async position => {
+      const payload = {
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
+        game_id: 1,
+        enigma_id: 1,
+      };
+
+      try {
+        const response = await fetch('/api/game/verify-location', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
+          credentials: 'include',
+          body: JSON.stringify(payload),
+        });
+
+        const result = await response.json();
+        if (!response.ok) {
+          throw new Error(result.message || 'Échec de la vérification GPS.');
+        }
+
+        actionHint.value = 'Position validée ! Chargement du prochain objectif...';
+        console.log('GPS validé :', result);
+      } catch (error) {
+        actionHint.value = 'Impossible de valider la position. Réessaie.';
+        console.error(error);
+      }
+    },
+    error => {
+      actionHint.value = 'La géolocalisation a été bloquée ou indisponible.';
+      console.error('Erreur GPS :', error);
+    },
+    {
+      enableHighAccuracy: true,
+      timeout: 10000,
+      maximumAge: 0,
+    }
+  );
+}
+</script>
 <template>
   <div class="min-h-screen bg-slate-950 text-white px-4 py-5">
     <div class="mx-auto max-w-3xl space-y-6 pb-10">
@@ -94,86 +177,4 @@
   </div>
 </template>
 
-<script setup>
-import { computed, ref } from 'vue';
 
-const currentCity = ref('Nice');
-const timer = ref(18 * 60 + 42); // 18:42 restants
-const enigmaTitle = ref('Trouve le monument historique aux trois arches édifié en 1848...');
-const enigmaDescription = ref(
-  'Repère un lieu dans le quartier historique, observe les trois arches et vérifie les inscriptions gravées sur la pierre.'
-);
-
-const unlockedHints = ref([
-  { id: 1, number: 1, locked: false, text: 'Cherche le monument près de la rivière.' },
-  { id: 2, number: 2, locked: false, text: 'Le lieu est proche d’un grand escalier en pierre.' },
-  { id: 3, number: 3, locked: true, text: 'Cette zone cache une inscription ancienne.' },
-  { id: 4, number: 4, locked: true, text: 'Regarde sous le porche principal pour plus de détails.' },
-]);
-
-const actionHint = ref('Appuie pour valider ta position et recevoir le prochain objectif.');
-
-const unlockedCount = computed(() => unlockedHints.value.filter(hint => !hint.locked).length);
-
-const formattedTimer = computed(() => {
-  const minutes = Math.floor(timer.value / 60).toString().padStart(2, '0');
-  const seconds = (timer.value % 60).toString().padStart(2, '0');
-  return `${minutes}:${seconds}`;
-});
-
-function handleAbandonGame() {
-  console.log('Abandon de la partie demandé');
-}
-
-function verifyLocation() {
-  actionHint.value = 'Activation du GPS...';
-
-  if (!navigator.geolocation) {
-    actionHint.value = 'Géolocalisation non supportée par ton navigateur.';
-    return;
-  }
-
-  navigator.geolocation.getCurrentPosition(
-    async position => {
-      const payload = {
-        latitude: position.coords.latitude,
-        longitude: position.coords.longitude,
-        game_id: 1,
-        enigma_id: 1,
-      };
-
-      try {
-        const response = await fetch('/api/game/verify-location', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Accept: 'application/json',
-          },
-          credentials: 'include',
-          body: JSON.stringify(payload),
-        });
-
-        const result = await response.json();
-        if (!response.ok) {
-          throw new Error(result.message || 'Échec de la vérification GPS.');
-        }
-
-        actionHint.value = 'Position validée ! Chargement du prochain objectif...';
-        console.log('GPS validé :', result);
-      } catch (error) {
-        actionHint.value = 'Impossible de valider la position. Réessaie.';
-        console.error(error);
-      }
-    },
-    error => {
-      actionHint.value = 'La géolocalisation a été bloquée ou indisponible.';
-      console.error('Erreur GPS :', error);
-    },
-    {
-      enableHighAccuracy: true,
-      timeout: 10000,
-      maximumAge: 0,
-    }
-  );
-}
-</script>
