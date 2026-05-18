@@ -37,7 +37,7 @@ class MairieController extends Controller
                     'token' => $invite->token,
                     'uses_count' => $invite->uses_count,
                     'environment_name' => $invite->environment_name,
-                    // 🚀 Sécurisation de la date avec Carbon pour éviter les bugs d'encodage JSON
+                    //  Sécurisation de la date avec Carbon pour éviter les bugs d'encodage JSON
                     'created_at' => $invite->created_at ? Carbon::parse($invite->created_at)->format('d/m/Y H:i') : '—',
                     'url' => url("/game/{$invite->token}"),
                 ];
