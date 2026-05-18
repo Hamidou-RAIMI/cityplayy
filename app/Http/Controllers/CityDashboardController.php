@@ -34,9 +34,11 @@ class CityDashboardController extends Controller
             ->orderBy('created_at', 'desc')
             ->take(3)
             ->get();
+            
 
 
         $recentLocations = $recentLocationsRaw->map(function ($location) {
+
             return [
                 'id' => $location->id,
                 'name' => mb_convert_encoding($location->name, 'UTF-8', 'UTF-8'),

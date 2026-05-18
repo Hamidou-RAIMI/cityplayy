@@ -28,9 +28,9 @@ function removeHint(index) {
 
 function submit() {
   processing.value = true;
-  
+
   const hintsToSave = form.value.hints.filter(hint => hint.trim() !== '');
-  
+
   router.post(route('mairie.enigmas.store'), {
     ...form.value,
     hints: hintsToSave.length > 0 ? hintsToSave : null,

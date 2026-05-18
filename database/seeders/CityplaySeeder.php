@@ -47,8 +47,7 @@ class CityplaySeeder extends Seeder
             'created_at' => now(),
             'updated_at' => now(),
         ]);
-
-
+ 
        DB::table('locations')->insert([
     [
         'environment_id' => $environmentId,
@@ -78,8 +77,7 @@ class CityplaySeeder extends Seeder
         'updated_at' => now(),
     ],
 ]);
-
-
+ 
         $locationIds = DB::table('locations')
             ->where('environment_id', $environmentId)
             ->pluck('id', 'name');
