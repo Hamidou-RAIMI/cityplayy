@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
 import { router } from '@inertiajs/vue3';
-
+import PlayerLayout from '@/Layouts/PlayerLayout.vue';
 const userPseudo = ref('Aventurier');
 const levelBadge = ref(7);
 const citiesExplored = ref(4);
@@ -86,7 +86,7 @@ function handleViewChallenges() {
 }
 </script>
 <template>
-    <AuthenticatedLayout>
+    <PlayerLayout>
   <div class="min-h-screen bg-slate-950 text-white px-4 py-6 relative">
     <div class="max-w-6xl mx-auto grid gap-4 grid-cols-1 md:grid-cols-4">
       <section class="md:col-span-2 bg-slate-900/80 border border-neutral-800 backdrop-blur-md rounded-3xl p-6 shadow-[0_20px_60px_rgba(0,0,0,0.35)] transition-all duration-200 hover:-translate-y-0.5 active:scale-95">
@@ -244,7 +244,7 @@ function handleViewChallenges() {
       </div>
     </div>
   </div>
-  </AuthenticatedLayout>
+    </PlayerLayout>
 </template>
 
 

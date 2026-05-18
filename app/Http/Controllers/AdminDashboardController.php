@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Environment;
+use App\Models\Location;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -27,6 +28,52 @@ class AdminDashboardController extends Controller
         ]);
     }
 
+    public function users()
+    {
+        $users = User::with('environments')->get();
+        return Inertia::render('Admin/Users', [
+            'users' => $users,
+        ]);
+    }
+
+    public function cities()
+    {
+        $locations = Location::with('environment')->get();
+        $environments = Environment::with('mairie')->get();
+        return Inertia::render('Admin/Cities', [
+            'locations' => $locations,
+            'environments' => $environments,
+        ]);
+    }
+
+    public function analytics()
+    {
+        $totalUsers = User::count();
+        $totalMairies = User::where('role', 'mairie')->count();
+        $totalPlayers = User::where('role', 'joueur')->count();
+        $totalEnvironments = Environment::count();
+        $totalLocations = Location::count();
+
+        $usersByMonth = [];
+        for ($i = 5; $i >= 0; $i--) {
+            $month = now()->subMonths($i)->format('Y-m');
+            $usersByMonth[$month] = User::whereYear('created_at', now()->subMonths($i)->year)
+                ->whereMonth('created_at', now()->subMonths($i)->month)
+                ->count();
+        }
+
+        return Inertia::render('Admin/Analytics', [
+            'stats' => [
+                'totalUsers' => $totalUsers,
+                'totalMairies' => $totalMairies,
+                'totalPlayers' => $totalPlayers,
+                'totalEnvironments' => $totalEnvironments,
+                'totalLocations' => $totalLocations,
+            ],
+            'usersByMonth' => $usersByMonth,
+        ]);
+    }
+
     public function create()
     {
         return Inertia::render('Admin/Mairies/Create');
@@ -42,7 +89,7 @@ class AdminDashboardController extends Controller
             'conclusion_message' => ['required', 'string'],
         ]);
 
-        $temporaryPassword = Str::random(10);
+        $temporaryPassword = 'password';
 
         $mairie = User::create([
             'name' => $request->name,

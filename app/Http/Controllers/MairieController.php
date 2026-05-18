@@ -4,6 +4,11 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use App\Models\Environment;
+use App\Models\Enigma;
+use App\Models\Location;
+use App\Models\Team;
+use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 use Carbon\Carbon;
 
@@ -37,7 +42,7 @@ class MairieController extends Controller
                     'token' => $invite->token,
                     'uses_count' => $invite->uses_count,
                     'environment_name' => $invite->environment_name,
-                    // 🚀 Sécurisation de la date avec Carbon pour éviter les bugs d'encodage JSON
+                    //  Sécurisation de la date avec Carbon pour éviter les bugs d'encodage JSON
                     'created_at' => $invite->created_at ? Carbon::parse($invite->created_at)->format('d/m/Y H:i') : '—',
                     'url' => url("/game/{$invite->token}"),
                 ];
@@ -66,7 +71,18 @@ class MairieController extends Controller
             });
 
         // 5. Envoyer TOUTES les données attendues par Mairie/Dashboard.vue
+  
+    
+        $mairie = Auth::user();         
+        $environments = $mairie->environments;
+        $environmentIds = $environments->pluck('id');
+
+        $totalLocations = Location::whereIn('environment_id', $environmentIds)->count();
+        $totalEnigmas = Enigma::whereIn('location_id', Location::whereIn('environment_id', $environmentIds)->pluck('id'))->count();
+        $totalTeams = Team::whereIn('creator_id', $environmentIds)->count();
+
         return Inertia::render('Mairie/Dashboard', [
+                  'environments' => $environments,
             'city' => mb_convert_encoding($cityName, 'UTF-8', 'UTF-8'),
             'recentLocations' => $recentLocations,
             'invitations' => $invitations,
@@ -86,34 +102,67 @@ class MairieController extends Controller
                     ->count(),
                 
                 'players' => DB::table('game_sessions')->count(), 
+                'totalLocations' => $totalLocations,
+                'totalEnigmas' => $totalEnigmas,
+                'totalTeams' => $totalTeams,
             ],
             
             // Nouvelle prop Bento dédiée au total des scans WhatsApp
             'statsFromMairieController' => [
                 'total_invitations_uses' => $totalScans,
                 'active_links_count' => $invitations->count(),
-            ]
+            ],
         ]);
     }
 
     public function locations()
     {
-        return Inertia::render('Mairie/Locations');
+        $mairie = Auth::user();
+        $environments = $mairie->environments;
+        $environmentIds = $environments->pluck('id');
+        $locations = Location::whereIn('environment_id', $environmentIds)->with('environment')->get();
+
+        return Inertia::render('Mairie/Locations', [
+            'locations' => $locations,
+            'environments' => $environments,
+        ]);
     }
 
     public function enigmas()
     {
-        return Inertia::render('Mairie/Enigmas');
+        $mairie = Auth::user();
+        $environments = $mairie->environments;
+        $environmentIds = $environments->pluck('id');
+        $locations = Location::whereIn('environment_id', $environmentIds)->get();
+        $locationIds = $locations->pluck('id');
+        $enigmas = Enigma::whereIn('location_id', $locationIds)->with('location')->get();
+
+        return Inertia::render('Mairie/Enigmas', [
+            'enigmas' => $enigmas,
+            'locations' => $locations,
+        ]);
     }
 
     public function games()
     {
-        return Inertia::render('Mairie/Games');
+        $mairie = Auth::user();
+        $environments = $mairie->environments;
+
+        return Inertia::render('Mairie/Games', [
+            'environments' => $environments,
+        ]);
     }
 
     public function teams()
     {
-        return Inertia::render('Mairie/Teams');
+        $mairie = Auth::user();
+        $environments = $mairie->environments;
+        $environmentIds = $environments->pluck('id');
+        $teams = Team::whereIn('environment_id', $environmentIds)->with('environment', 'members')->get();
+
+        return Inertia::render('Mairie/Teams', [
+            'teams' => $teams,
+        ]);
     }
 
     public function events()
@@ -123,7 +172,25 @@ class MairieController extends Controller
 
     public function analytics()
     {
-        return Inertia::render('Mairie/Analytics');
+        $mairie = Auth::user();
+        $environments = $mairie->environments;
+        $environmentIds = $environments->pluck('id');
+
+        $totalLocations = Location::whereIn('environment_id', $environmentIds)->count();
+        $totalEnigmas = Enigma::whereIn('location_id', Location::whereIn('environment_id', $environmentIds)->pluck('id'))->count();
+        $totalTeams = Team::whereIn('environment_id', $environmentIds)->count();
+        $totalPlayers = \App\Models\User::whereHas('teams', function($q) use ($environmentIds) {
+            $q->whereIn('environment_id', $environmentIds);
+        })->count();
+
+        return Inertia::render('Mairie/Analytics', [
+            'stats' => [
+                'totalLocations' => $totalLocations,
+                'totalEnigmas' => $totalEnigmas,
+                'totalTeams' => $totalTeams,
+                'totalPlayers' => $totalPlayers,
+            ]
+        ]);
     }
 
     public function reports()

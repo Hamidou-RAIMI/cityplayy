@@ -1,6 +1,8 @@
 <script setup>
 import MairieLayout from '@/Layouts/MairieLayout.vue';
 import { Link } from '@inertiajs/vue3';
+
+const props = defineProps(['environments']);
 </script>
 
 <template>
@@ -18,7 +20,7 @@ import { Link } from '@inertiajs/vue3';
 
       <section class="rounded-[2rem] border border-neutral-800 bg-slate-900/60 p-6">
         <h2 class="text-lg font-semibold mb-4">Liste des parcours</h2>
-        <p class="text-neutral-400">Contenu à venir...</p>
+        <p class="text-neutral-500">Contenu à venir...</p>
       </section>
     </div>
   </MairieLayout>
