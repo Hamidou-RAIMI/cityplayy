@@ -11,53 +11,85 @@ use Illuminate\Support\Str;
 
 class GameController extends Controller
 {
-    public function verifyLocation(Request $request)
+
+public function joinGame($token)
+{
+    // On vérifie en base de données si le token de l'invitation existe
+    $invitation = DB::table('invitations')->where('token', $token)->first();
+
+    if (!$invitation) {
+        return redirect()->route('player.home')->with('error', 'Lien d\'invitation invalide.');
+    }
+
+    // On affiche l'interface du jeu et on passe le token au composant Vue
+    return \Inertia\Inertia::render('Player/ActiveGame', [
+        'token' => $token
+    ]);
+}
+    /**
+     *  récupère la sesssion de jeu du joueur à partir du lien d'invitation.
+     * Appelé en arrière-plan (Axios) dès que le jjoueur ouvre la page du jeu.
+     */
+
+    public function startGame(Request $request): JsonResponse
     {
-        // 1. Validation des données GPS reçues du smartphone
         $validated = $request->validate([
-            'latitude' => 'required|numeric|between:-90,90',
-            'longitude' => 'required|numeric|between:-180,180',
+            'token' => ['required', 'string', 'exists:invitations,token'],
+            'mode' => ['required', 'string', 'in:solo,equipe,challenge'],
         ]);
 
-        $userLat = $validated['latitude'];
-        $userLng = $validated['longitude'];
+        $user = $request->user();
 
-        // 2. Récupération de la session de jeu et de l'énigme active (Exemple fictif)
-        // Dans ton vrai projet, tu récupéreras l'ID de l'énigme active depuis la session ou Auth::user()
-        $enigmaId = 1; 
-
-        // 3. Requête MySQL Spatial avec ST_Distance_Sphere
-        $enigma = DB::table('enigmas')
-            ->select('id', 'title', 'location')
-            ->selectRaw(
-                'ST_Distance_Sphere(location, POINT(?, ?)) AS distance_in_meters', 
-                [$userLng, $userLat]
-            )
-            ->where('id', $enigmaId)
+        // 1. Récupérer l'invitation liée au token de la mairie
+        $invitation = DB::table('invitations')
+            ->where('token', $validated['token'])
             ->first();
 
-        if (!$enigma) {
-            return back()->withErrors(['message' => 'Énigme introuvable.']);
+        // 2. Vérifier si une session active existe déjà pour ce joueur dans cette ville
+        $existingSession = DB::table('game_sessions')
+            ->where('user_id', $user->id)
+            ->where('environment_id', $invitation->environment_id)
+            ->whereIn('status', ['en_cours', 'pause'])
+            ->first();
+
+        if ($existingSession) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Reprise de la partie en cours.',
+                'session_id' => $existingSession->id,
+                'mode' => $existingSession->mode,
+                'status' => $existingSession->status,
+            ]);
         }
 
-        $distance = $enigma->distance_in_meters;
+        // 3. Créer une nouvelle session de jeu officielle
+        $sessionId = DB::table('game_sessions')->insertGetId([
+            'user_id' => $user->id,
+            'environment_id' => $invitation->environment_id,
+            'mode' => $validated['mode'],
+            'status' => 'en_cours',
+            'time_remaining' => 3600, // 1 heure par défaut
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
 
-        // 4. Le verdict de l'Anti-Cheat (Limite stricte de 10 mètres)
-        if ($distance <= 10) {
-            // TODO: Logique de succès (ex: passer à l'étape suivante en DB, incrémenter le score)
-            return to_route('player.game')->with('success', 'Félicitations ! Vous avez trouvé le lieu.');
-        }
+        // 4. Mettre à jour le compteur d'utilisations du lien de la mairie
+        DB::table('invitations')
+            ->where('token', $validated['token'])
+            ->increment('uses_count');
 
-        // 5. Échec : Le joueur est trop loin
-        $distanceArrondie = round($distance);
-        return back()->withErrors([
-            'message' => "Anti-Cheat : Vous êtes trop loin du lieu historique (Distance estimée : {$distanceArrondie} mètres). Rapprochez-vous !"
+        return response()->json([
+            'success' => true,
+            'message' => 'Nouvelle partie démarrée avec succès !',
+            'session_id' => $sessionId,
+            'mode' => $validated['mode'],
+            'status' => 'en_cours',
         ]);
     }
 
-
-
-
+    /**
+     * Vérification de la position GPS en temps réel (Anti-Cheat ST_Distance_Sphere)
+     */
     public function checkPosition(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -74,18 +106,12 @@ class GameController extends Controller
             return response()->json(['success' => false, 'message' => 'Session introuvable.'], 404);
         }
 
-        $enigma = DB::table('enigmas')
-            ->where('id', $validated['enigma_id'])
-            ->first();
-
+        $enigma = DB::table('enigmas')->where('id', $validated['enigma_id'])->first();
         if (! $enigma) {
             return response()->json(['success' => false, 'message' => 'Énigme introuvable.'], 404);
         }
 
-        $location = DB::table('locations')
-            ->where('id', $enigma->location_id)
-            ->first();
-
+        $location = DB::table('locations')->where('id', $enigma->location_id)->first();
         if (! $location) {
             return response()->json(['success' => false, 'message' => 'Lieu introuvable.'], 404);
         }
@@ -110,31 +136,17 @@ class GameController extends Controller
         $pointsAwarded = 0;
 
         if ($session->mode === 'equipe') {
-            $teamId = DB::table('team_user')
-                ->where('user_id', $user->id)
-                ->value('team_id');
+            $teamId = DB::table('team_user')->where('user_id', $user->id)->value('team_id');
 
             if ($teamId) {
-                $memberIds = DB::table('team_user')
-                    ->where('team_id', $teamId)
-                    ->pluck('user_id')
-                    ->toArray();
-
+                $memberIds = DB::table('team_user')->where('team_id', $teamId)->pluck('user_id')->toArray();
                 $pointsAwarded = 100;
 
                 if (Schema::hasTable('enigma_user')) {
                     foreach ($memberIds as $memberId) {
                         DB::table('enigma_user')->updateOrInsert(
-                            [
-                                'user_id' => $memberId,
-                                'enigma_id' => $enigma->id,
-                                'session_id' => $session->id,
-                            ],
-                            [
-                                'solved_at' => now(),
-                                'points' => $pointsAwarded,
-                                'updated_at' => now(),
-                            ]
+                            ['user_id' => $memberId, 'enigma_id' => $enigma->id, 'session_id' => $session->id],
+                            ['solved_at' => now(), 'points' => $pointsAwarded, 'updated_at' => now()]
                         );
                     }
                 }
@@ -143,10 +155,7 @@ class GameController extends Controller
 
         if ($session->mode === 'challenge') {
             $solverCount = Schema::hasTable('enigma_user')
-                ? DB::table('enigma_user')
-                    ->where('enigma_id', $enigma->id)
-                    ->where('session_id', $session->id)
-                    ->count()
+                ? DB::table('enigma_user')->where('enigma_id', $enigma->id)->where('session_id', $session->id)->count()
                 : 0;
 
             $pointsAwarded = $solverCount === 0 ? 100 : ($solverCount === 1 ? 50 : 0);
@@ -164,9 +173,7 @@ class GameController extends Controller
             }
         }
 
-        DB::table('game_sessions')
-            ->where('id', $session->id)
-            ->update(['updated_at' => now()]);
+        DB::table('game_sessions')->where('id', $session->id)->update(['updated_at' => now()]);
 
         return response()->json([
             'success' => true,
@@ -180,6 +187,9 @@ class GameController extends Controller
         ]);
     }
 
+    /**
+     * Gestion des options d'échec (Indices, Solutions, Sauter l'étape)
+     */
     public function handleFailureOption(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -188,7 +198,6 @@ class GameController extends Controller
         ]);
 
         $enigma = DB::table('enigmas')->where('id', $validated['enigma_id'])->first();
-
         if (! $enigma) {
             return response()->json(['success' => false, 'message' => 'Énigme introuvable.'], 404);
         }
@@ -211,6 +220,9 @@ class GameController extends Controller
         };
     }
 
+    /**
+     * Pause ou arrêt complet de la session de jeu
+     */
     public function pauseOrTerminate(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -266,9 +278,7 @@ class GameController extends Controller
                 });
         }
 
-        DB::table('game_sessions')
-            ->where('id', $session->id)
-            ->update(['status' => 'termine', 'updated_at' => now()]);
+        DB::table('game_sessions')->where('id', $session->id)->update(['status' => 'termine', 'updated_at' => now()]);
 
         $solvedCount = $validated['solved_count'] ?? 0;
         $totalSteps = $validated['total_steps'] ?? max(1, $solvedCount + count($missedLocations));

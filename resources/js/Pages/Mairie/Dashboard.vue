@@ -1,90 +1,184 @@
-<template>
-  <div class="min-h-screen bg-slate-950 text-white p-6 font-sans">
-    
-    <header class="flex justify-between items-center mb-10 pb-6 border-b border-white/5">
-      <div>
-        <h1 class="text-3xl font-black tracking-tight uppercase">Mairie de {{ city }}</h1>
-        <p class="text-xs text-neutral-500 font-mono tracking-widest mt-1">Plateforme de gestion CityPlay</p>
-      </div>
-      <button @click="logout" class="bg-red-500/10 text-red-500 border border-red-500/20 px-5 py-2 rounded-2xl text-xs font-bold hover:bg-red-500 hover:text-white transition cursor-pointer">
-        Déconnexion
-      </button>
-    </header>
-
-    <div class="max-w-6xl mx-auto space-y-6">
-      
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div class="bg-slate-900/40 border border-white/5 p-6 rounded-[2rem] relative overflow-hidden">
-          <div class="absolute -right-4 -top-4 w-20 h-20 bg-cyan-500/10 rounded-full blur-2xl"></div>
-          <span class="text-[10px] text-neutral-500 uppercase font-bold tracking-widest">Points GPS</span>
-          <p class="text-4xl font-black mt-2">{{ stats.locations }}</p>
-        </div>
-        
-        <div class="bg-slate-900/40 border border-white/5 p-6 rounded-[2rem] relative overflow-hidden">
-          <div class="absolute -right-4 -top-4 w-20 h-20 bg-emerald-500/10 rounded-full blur-2xl"></div>
-          <span class="text-[10px] text-neutral-500 uppercase font-bold tracking-widest">Énigmes Actives</span>
-          <p class="text-4xl font-black mt-2">{{ stats.enigmas }}</p>
-        </div>
-
-        <div class="bg-slate-900/40 border border-white/5 p-6 rounded-[2rem] relative overflow-hidden">
-          <div class="absolute -right-4 -top-4 w-20 h-20 bg-amber-500/10 rounded-full blur-2xl"></div>
-          <span class="text-[10px] text-neutral-500 uppercase font-bold tracking-widest">Challengers</span>
-          <p class="text-4xl font-black mt-2">{{ stats.players }}</p>
-        </div>
-      </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
-        <div class="bg-white p-8 rounded-[2.5rem] flex flex-col justify-between items-start group">
-          <div class="space-y-2">
-            <h3 class="text-slate-950 text-2xl font-black leading-tight">Cartographier<br>un nouveau lieu.</h3>
-            <p class="text-slate-500 text-sm">Ajoutez un point GPS d'intérêt historique ou culturel.</p>
-          </div>
-          <Link :href="route('mairie.locations.create')" class="mt-6 bg-slate-950 text-white px-6 py-3 rounded-2xl text-xs font-bold group-hover:scale-105 transition">
-            Ouvrir l'éditeur →
-          </Link>
-        </div>
-
-        <div class="bg-cyan-500 p-8 rounded-[2.5rem] flex flex-col justify-between items-start group text-slate-950">
-          <div class="space-y-2">
-            <h3 class="text-2xl font-black leading-tight">Créer une<br>nouvelle énigme.</h3>
-            <p class="opacity-70 text-sm font-medium">Associez un défi intellectuel à une position GPS.</p>
-          </div>
-          <Link :href="route('mairie.enigmas.create')" class="mt-6 bg-slate-950 text-white px-6 py-3 rounded-2xl text-xs font-bold group-hover:scale-105 transition">
-            Lancer l'énigme →
-          </Link>
-        </div>
-      </div>
-
-      <div class="bg-slate-900/40 border border-white/5 rounded-[2.5rem] p-8 mt-6">
-        <h3 class="text-sm font-bold uppercase tracking-widest text-neutral-400 mb-6 px-2">Derniers lieux ajoutés</h3>
-        <div class="space-y-4">
-          <div v-for="loc in recentLocations" :key="loc.id" class="flex justify-between items-center bg-slate-950/50 p-5 rounded-2xl border border-white/5">
-            <div>
-              <p class="font-bold text-sm">{{ loc.name }}</p>
-              <p class="text-[10px] text-neutral-500 font-mono mt-1 italic">{{ loc.coordinates ? 'GPS Validé' : 'Erreur Coordonnées' }}</p>
-            </div>
-            <span class="text-[10px] font-bold bg-white/5 px-3 py-1 rounded-full text-neutral-400">Étape {{ loc.order }}</span>
-          </div>
-        </div>
-      </div>
-
-    </div>
-  </div>
-</template>
-
 <script setup>
+import { ref } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
+import MairieLayout from '@/Layouts/MairieLayout.vue';
+
 
 defineProps({
   city: String,
   stats: Object,
-  recentLocations: Array
+  recentLocations: Array,
+  invitations: Array,
+  statsFromMairieController: {
+    type: Object,
+    key: 'stats'
+  }
 });
+
+const copiedId = ref(null);
+
+function copyToClipboard(url, id) {
+  navigator.clipboard.writeText(url).then(() => {
+    copiedId.value = id;
+    setTimeout(() => {
+      copiedId.value = null;
+    }, 2000);
+  });
+}
 
 function logout() {
   router.post(route('logout'));
 }
+function generateNewLink() {
+  router.post(route('mairie.invitations.generate'), {}, {
+    preserveScroll: true,
+    onSuccess: () => {
+    }
+  });
+}
 </script>
+<template>
+  <MairieLayout>
+    
+    <div class="min-h-screen bg-slate-950 text-white p-6 font-sans">
+      
+
+      <header class="flex justify-between items-center mb-10 pb-6 border-b border-white/5">
+        <div>
+          <h1 class="text-3xl font-black tracking-tight uppercase">Mairie de {{ city }}</h1>
+          <p class="text-xs text-neutral-500 font-mono tracking-widest mt-1">Plateforme de gestion CityPlay</p>
+        </div>
+        <button @click="logout" class="bg-red-500/10 text-red-500 border border-red-500/20 px-5 py-2 rounded-2xl text-xs font-bold hover:bg-red-500 hover:text-white transition cursor-pointer">
+          Déconnexion
+        </button>
+        
+        
+      </header>
+
+      <div class="max-w-6xl mx-auto space-y-6">
+        
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
+          <div class="bg-slate-900/40 border border-white/5 p-6 rounded-[2rem] relative overflow-hidden">
+            <div class="absolute -right-4 -top-4 w-20 h-20 bg-cyan-500/10 rounded-full blur-2xl"></div>
+            <span class="text-[10px] text-neutral-500 uppercase font-bold tracking-widest">Points GPS</span>
+            <p class="text-4xl font-black mt-2">{{ stats?.locations }}</p>
+          </div>
+
+          <div class="bg-slate-900/40 border border-white/5 p-6 rounded-[2rem] relative overflow-hidden">
+            <div class="absolute -right-4 -top-4 w-20 h-20 bg-emerald-500/10 rounded-full blur-2xl"></div>
+            <span class="text-[10px] text-neutral-500 uppercase font-bold tracking-widest">Énigmes Actives</span>
+            <p class="text-4xl font-black mt-2">{{ stats?.enigmas }}</p>
+          </div>
+
+          <div class="bg-slate-900/40 border border-white/5 p-6 rounded-[2rem] relative overflow-hidden">
+            <div class="absolute -right-4 -top-4 w-20 h-20 bg-amber-500/10 rounded-full blur-2xl"></div>
+            <span class="text-[10px] text-neutral-500 uppercase font-bold tracking-widest">Challengers</span>
+            <p class="text-4xl font-black mt-2">{{ stats?.players }}</p>
+          </div>
+
+          <div class="bg-slate-900/40 border border-white/5 p-6 rounded-[2rem] relative overflow-hidden">
+            <div class="absolute -right-4 -top-4 w-20 h-20 bg-fuchsia-500/10 rounded-full blur-2xl"></div>
+            <span class="text-[10px] text-neutral-500 uppercase font-bold tracking-widest">Scans WhatsApp</span>
+            <p class="text-4xl font-black mt-2 text-fuchsia-400">{{ statsFromMairieController?.total_invitations_uses ?? 0 }}</p>
+          </div>
+        </div>
+
+        <div class="bg-slate-900/40 border border-white/5 rounded-[2.5rem] p-8 mt-6">
+          <div class="mb-6 px-2">
+            <h3 class="text-sm font-bold uppercase tracking-widest text-neutral-400">Liens de partage générés</h3>
+            <p class="text-xs text-neutral-500 mt-1">Suivez les invitations actives envoyées à vos citoyens et challengers.</p>
+          </div>
+
+          <div v-if="!invitations || invitations.length === 0" class="text-center py-10 border border-dashed border-white/5 rounded-2xl text-neutral-500 text-sm">
+            Aucun lien de jeu n'a été généré par vos équipes pour le moment.
+          </div>
+
+          <div v-else class="space-y-4">
+            <div v-for="invite in invitations" :key="invite.id" class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-950/50 p-5 rounded-2xl border border-white/5 hover:border-white/10 transition">
+              <div class="space-y-1 min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="px-2.5 py-0.5 text-[10px] font-bold rounded-full bg-cyan-500/10 text-cyan-400 uppercase tracking-wider">
+                    Parcours : {{ invite.environment_name }}
+                  </span>
+                  <span class="text-[10px] text-neutral-500 font-mono">Créé le {{ invite.created_at }}</span>
+                </div>
+                <p class="text-sm font-mono text-neutral-400 mt-2 truncate max-w-full sm:max-w-md md:max-w-xl select-all">
+                  {{ invite.url }}
+                </p>
+              </div>
+
+              <div class="flex items-center justify-between sm:justify-end gap-6 border-t border-white/5 sm:border-0 pt-3 sm:pt-0">
+                <div class="text-left sm:text-right">
+                  <span class="block text-[9px] font-bold text-neutral-500 uppercase tracking-widest">Utilisations</span>
+                  <span class="text-lg font-black text-white">{{ invite.uses_count }}</span>
+                </div>
+
+                <button 
+                  @click="copyToClipboard(invite.url, invite.id)"
+                  :class="copiedId === invite.id ? 'bg-emerald-500 text-slate-950 border-emerald-500' : 'bg-white/5 hover:bg-white/10 text-neutral-300 border-white/5'"
+                  class="rounded-xl border px-4 py-2 text-xs font-bold transition duration-200 min-w-[100px] text-center cursor-pointer"
+                >
+                  {{ copiedId === invite.id ? '✓ Copié !' : '📋 Copier' }}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
+          <div class="bg-white p-8 rounded-[2.5rem] flex flex-col justify-between items-start group">
+            <div class="space-y-2">
+              <h3 class="text-slate-950 text-2xl font-black leading-tight">Cartographier<br>un nouveau lieu.</h3>
+              <p class="text-slate-500 text-sm">Ajoutez un point GPS d'intérêt historique ou culturel.</p>
+            </div>
+            <Link :href="route('mairie.locations.create')" class="mt-6 bg-slate-950 text-white px-6 py-3 rounded-2xl text-xs font-bold group-hover:scale-105 transition">
+              Ouvrir l'éditeur →
+            </Link>
+          </div>
+
+          <div class="bg-cyan-500 p-8 rounded-[2.5rem] flex flex-col justify-between items-start group text-slate-950">
+            <div class="space-y-2">
+              <h3 class="text-2xl font-black leading-tight">Créer une<br>nouvelle énigme.</h3>
+              <p class="opacity-70 text-sm font-medium">Associez un défi intellectuel à une position GPS.</p>
+            </div>
+            <Link :href="route('mairie.enigmas.create')" class="mt-6 bg-slate-950 text-white px-6 py-3 rounded-2xl text-xs font-bold group-hover:scale-105 transition">
+              Lancer l'énigme →
+            </Link>
+          </div>
+        </div>
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 px-2">
+    <div>
+      <h3 class="text-sm font-bold uppercase tracking-widest text-neutral-400">Liens de partage générés</h3>
+      <p class="text-xs text-neutral-500 mt-1">Suivez les invitations actives envoyées à vos citoyens et challengers.</p>
+    </div>
+    
+    <button 
+      @click="generateNewLink" 
+      class="bg-cyan-500 text-slate-950 font-bold text-xs px-5 py-3 rounded-2xl hover:bg-cyan-400 transition shadow-lg shadow-cyan-500/10 cursor-pointer text-center"
+    >
+       Générer un nouveau lien
+    </button>
+  </div>
+
+        <div class="bg-slate-900/40 border border-white/5 rounded-[2.5rem] p-8 mt-6">
+          <h3 class="text-sm font-bold uppercase tracking-widest text-neutral-400 mb-6 px-2">Derniers lieux ajoutés</h3>
+          <div class="space-y-4">
+            <div v-for="loc in recentLocations" :key="loc.id" class="flex justify-between items-center bg-slate-950/50 p-5 rounded-2xl border border-white/5">
+              <div>
+                <p class="font-bold text-sm">{{ loc.name }}</p>
+                <p class="text-[10px] text-neutral-500 font-mono mt-1 italic">{{ loc.coordinates ? 'GPS Validé' : 'Erreur Coordonnées' }}</p>
+              </div>
+              <span class="text-[10px] font-bold bg-white/5 px-3 py-1 rounded-full text-neutral-400">Étape {{ loc.order }}</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </MairieLayout>
+</template>
+
+
 
 <style scoped>
 /* Petit effet de grain sur le fond pour le côté premium */
@@ -92,4 +186,5 @@ function logout() {
   background-image: radial-gradient(circle at 2px 2px, rgba(255,255,255,0.02) 1px, transparent 0);
   background-size: 40px 40px;
 }
+
 </style>

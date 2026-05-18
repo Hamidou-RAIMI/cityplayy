@@ -1,17 +1,17 @@
 <?php
- 
+
 namespace Database\Seeders;
- 
+
 use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
- 
+
 class CityplaySeeder extends Seeder
 {
     use WithoutModelEvents;
- 
+
     public function run(): void
     {
         $superAdmin = User::forceCreate([
@@ -21,7 +21,7 @@ class CityplaySeeder extends Seeder
             'role' => 'super_admin',
             'password_changed' => true,
         ]);
- 
+
         $mairie = User::forceCreate([
             'name' => 'Mairie de Cotonou',
             'email' => 'mairie@cityplay.test',
@@ -29,16 +29,16 @@ class CityplaySeeder extends Seeder
             'role' => 'mairie',
             'password_changed' => true,
         ]);
- 
+
         $players = User::factory()->count(5)->create();
- 
+
         $players->each(function (User $player) {
             $player->forceFill([
                 'role' => 'joueur',
                 'password_changed' => false,
             ])->save();
         });
- 
+
         $environmentId = DB::table('environments')->insertGetId([
             'name' => 'Cotonou',
             'data_retention_days' => 30,
@@ -81,7 +81,7 @@ class CityplaySeeder extends Seeder
         $locationIds = DB::table('locations')
             ->where('environment_id', $environmentId)
             ->pluck('id', 'name');
- 
+
         DB::table('enigmas')->insert([
             [
                 'location_id' => $locationIds['Place Amazon'],
@@ -194,4 +194,3 @@ class CityplaySeeder extends Seeder
         ]);
     }
 }
- 

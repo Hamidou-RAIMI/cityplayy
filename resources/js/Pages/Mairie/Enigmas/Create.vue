@@ -1,3 +1,21 @@
+<script setup>
+import { useForm } from '@inertiajs/vue3';
+
+defineProps({
+  locations: Array
+});
+
+const form = useForm({
+  location_id: '',
+  difficulty: '1',
+  question_text: '',
+  hint_text: '',
+});
+
+function submit() {
+  form.post(route('mairie.enigmas.store'));
+}
+</script>
 <template>
   <div class="min-h-screen bg-slate-950 text-white p-6 font-sans">
     <div class="max-w-xl mx-auto bg-slate-900/60 border border-neutral-800 rounded-[2.5rem] p-8 shadow-2xl">
@@ -48,22 +66,3 @@
     </div>
   </div>
 </template>
-
-<script setup>
-import { useForm } from '@inertiajs/vue3';
-
-defineProps({
-  locations: Array
-});
-
-const form = useForm({
-  location_id: '',
-  difficulty: '1',
-  question_text: '',
-  hint_text: '',
-});
-
-function submit() {
-  form.post(route('mairie.enigmas.store'));
-}
-</script>
