@@ -1,17 +1,17 @@
 <?php
-
+ 
 namespace Database\Seeders;
-
+ 
 use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-
+ 
 class CityplaySeeder extends Seeder
 {
     use WithoutModelEvents;
-
+ 
     public function run(): void
     {
         $superAdmin = User::forceCreate([
@@ -21,7 +21,7 @@ class CityplaySeeder extends Seeder
             'role' => 'super_admin',
             'password_changed' => true,
         ]);
-
+ 
         $mairie = User::forceCreate([
             'name' => 'Mairie de Cotonou',
             'email' => 'mairie@cityplay.test',
@@ -29,16 +29,16 @@ class CityplaySeeder extends Seeder
             'role' => 'mairie',
             'password_changed' => true,
         ]);
-
+ 
         $players = User::factory()->count(5)->create();
-
+ 
         $players->each(function (User $player) {
             $player->forceFill([
                 'role' => 'joueur',
                 'password_changed' => false,
             ])->save();
         });
-
+ 
         $environmentId = DB::table('environments')->insertGetId([
             'name' => 'Cotonou',
             'data_retention_days' => 30,
@@ -47,41 +47,41 @@ class CityplaySeeder extends Seeder
             'created_at' => now(),
             'updated_at' => now(),
         ]);
-
-        DB::table('locations')->insert([
-            [
-                'environment_id' => $environmentId,
-                'name' => 'Place Amazon',
-                'order' => 1,
-                'coordinates' => DB::raw("ST_GeomFromText('POINT(2.3925 6.3708)')"),
-                'description' => 'Place Amazon, un point de repère populaire à Cotonou.',
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-            [
-                'environment_id' => $environmentId,
-                'name' => 'Cité Ministérielle',
-                'order' => 2,
-                'coordinates' => DB::raw("ST_GeomFromText('POINT(2.3995 6.3692)')"),
-                'description' => 'La Cité Ministérielle, centre administratif de la ville.',
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-            [
-                'environment_id' => $environmentId,
-                'name' => 'Place Étoile Rouge',
-                'order' => 3,
-                'coordinates' => DB::raw("ST_GeomFromText('POINT(2.3954 6.3679)')"),
-                'description' => 'La Place Étoile Rouge, un lieu emblématique de Cotonou.',
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-        ]);
-
+ 
+       DB::table('locations')->insert([
+    [
+        'environment_id' => $environmentId,
+        'name' => 'Place Amazon',
+        'order' => 1,
+        'location' => DB::raw("ST_GeomFromText('POINT(2.3925 6.3708)', 4326)"),
+        'description' => 'Place Amazon, un point de repère populaire à Cotonou.',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ],
+    [
+        'environment_id' => $environmentId,
+        'name' => 'Cité Ministérielle',
+        'order' => 2,
+        'location' => DB::raw("ST_GeomFromText('POINT(2.3995 6.3692)', 4326)"),
+        'description' => 'La Cité Ministérielle, centre administratif de la ville.',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ],
+    [
+        'environment_id' => $environmentId,
+        'name' => 'Place Étoile Rouge',
+        'order' => 3,
+        'location' => DB::raw("ST_GeomFromText('POINT(2.3954 6.3679)', 4326)"),
+        'description' => 'La Place Étoile Rouge, un lieu emblématique de Cotonou.',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ],
+]);
+ 
         $locationIds = DB::table('locations')
             ->where('environment_id', $environmentId)
             ->pluck('id', 'name');
-
+ 
         DB::table('enigmas')->insert([
             [
                 'location_id' => $locationIds['Place Amazon'],
@@ -194,3 +194,4 @@ class CityplaySeeder extends Seeder
         ]);
     }
 }
+ 
