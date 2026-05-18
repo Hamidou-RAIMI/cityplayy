@@ -83,21 +83,24 @@ class LocationController extends Controller
             'location_id' => ['required', 'integer', 'exists:locations,id'],
             'difficulty' => ['required', 'string'],
             'question_text' => ['required', 'string'],
-            'hint_text' => ['required', 'string'],
+            'description' => ['nullable', 'string'],
+            'hint_text' => ['nullable', 'string'],
+            'hints' => ['nullable', 'array'],
+            'hints.*' => ['nullable', 'string'],
         ]);
 
-        DB::table('enigmas')->insert([
+        Enigma::create([
             'location_id' => $validated['location_id'],
             'difficulty' => $validated['difficulty'],
             'question_text' => $validated['question_text'],
-            'hint_text' => $validated['hint_text'],
+            'description' => $validated['description'] ?? null,
+            'hint_text' => $validated['hint_text'] ?? null,
+            'hints' => $validated['hints'] ?? null,
             'question_image' => 'images/enigmas/default.jpg',
-            'created_at' => now(),
-            'updated_at' => now(),
         ]);
 
         return redirect()
-            ->route('mairie.dashboard')
+            ->route('mairie.enigmas')
             ->with('success', 'Énigme créée avec succès.');
     }
 

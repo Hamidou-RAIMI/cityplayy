@@ -7,14 +7,16 @@ use App\Http\Controllers\CityDashboardController;
 use App\Http\Controllers\LocationController;
 use App\Http\Controllers\MairieController;
 use App\Http\Controllers\PlayerController;
+use App\Http\Controllers\PublicController;
 use App\Http\Controllers\TeamController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
-
-Route::get('/', function () {
-    return Inertia::render('Welcome');
-});
+// -------------------------------------------------------------
+// PAGES PUBLIQUES
+// -------------------------------------------------------------
+Route::get('/', [PublicController::class, 'index'])->name('public.index');
+Route::get('/ville/{id}', [PublicController::class, 'showCity'])->name('public.city.show');
 
 // -------------------------------------------------------------
 // ESPACE JOUEUR
@@ -29,31 +31,6 @@ Route::middleware(['auth', 'check.role:joueur'])->group(function () {
     Route::get('/profil', [PlayerController::class, 'profile'])->name('player.profile');
     Route::get('/game', [PlayerController::class, 'home'])->name('player.game');
 });
-// -------------------------------------------------------------
-// ESPACE JOUEUR (Mobile) - Fichiers dans Pages/player/
-// -------------------------------------------------------------
-Route::middleware(['auth'])->group(function () {
-
-
-    Route::get('/dashboard', function () {
-        return Inertia::render('Player/Dashboard');
-    })->name('player.dashboard');
-
-    Route::get('/home', function () {
-        return Inertia::render('Player/Homeplayer');
-    })->name('player.home');
-
-    Route::get('/game', function () {
-        return Inertia::render('Player/ActiveGame');
-    })->name('player.game');
-
-    Route::get('/game/success', function () {
-        return Inertia::render('Player/GameSuccess');
-    })->name('player.success');
-
-    Route::post('/api/game/start', [ApiGameController::class, 'startGame'])->name('game.start');
-    Route::post('/api/game/verify', [ApiGameController::class, 'verifyLocation'])->name('game.verify');
-});
 
 // -------------------------------------------------------------
 // ESPACE SUPER ADMIN
@@ -65,7 +42,7 @@ Route::middleware(['auth', 'check.role:super_admin'])->group(function () {
     Route::get('/admin/mairies/{mairie}/edit', [AdminDashboardController::class, 'edit'])->name('admin.mairies.edit');
     Route::put('/admin/mairies/{mairie}', [AdminDashboardController::class, 'update'])->name('admin.mairies.update');
     Route::delete('/admin/mairies/{mairie}', [AdminDashboardController::class, 'destroy'])->name('admin.mairies.destroy');
-
+    
     Route::get('/admin/utilisateurs', [AdminDashboardController::class, 'users'])->name('admin.users');
     Route::get('/admin/villes', [AdminDashboardController::class, 'cities'])->name('admin.cities');
     Route::get('/admin/jeux-globaux', function () { return Inertia::render('Admin/GlobalGames'); })->name('admin.global-games');
@@ -85,16 +62,14 @@ Route::middleware(['auth', 'check.role:mairie'])->group(function () {
     Route::middleware(['force.password.change'])->group(function () {
         Route::get('/mairie/dashboard', [MairieController::class, 'dashboard'])->name('mairie.dashboard');
         Route::get('/mairie/lieux', [MairieController::class, 'locations'])->name('mairie.locations');
-        // Route::get('/mairie/enigmes', [MairieController::class, 'enigmas'])->name('mairie.enigmas.create');
         Route::get('/mairie/enigmes', [MairieController::class, 'enigmas'])->name('mairie.enigmas');
         Route::get('/mairie/parcours', [MairieController::class, 'games'])->name('mairie.games');
-        Route::get('/mairies/parcours', [MairieController::class, 'games'])->name('mairie.games.create');
         Route::get('/mairie/equipes', [MairieController::class, 'teams'])->name('mairie.teams');
         Route::get('/mairie/evenements', [MairieController::class, 'events'])->name('mairie.events');
         Route::get('/mairie/analytics', [MairieController::class, 'analytics'])->name('mairie.analytics');
         Route::get('/mairie/signalements', [MairieController::class, 'reports'])->name('mairie.reports');
         Route::get('/mairie/parametres', [MairieController::class, 'settings'])->name('mairie.settings');
-
+        
         Route::get('/mairie/locations/create', [LocationController::class, 'create'])->name('mairie.locations.create');
         Route::post('/mairie/locations', [LocationController::class, 'store'])->name('mairie.locations.store');
         Route::get('/mairie/enigmas/create', [LocationController::class, 'createEnigma'])->name('mairie.enigmas.create');
