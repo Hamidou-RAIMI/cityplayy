@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Enigma;
 use App\Models\Environment;
 use App\Models\Location;
 use Illuminate\Http\JsonResponse;
@@ -17,6 +18,8 @@ class LocationController extends Controller
     /**
      * Afficher le formulaire de création de lieu (Mairie)
      */
+
+    
     public function create(): Response
     {
         return Inertia::render('Mairie/Locations/Create');
@@ -43,7 +46,7 @@ class LocationController extends Controller
             'order' => $validated['order'],
             'description' => $validated['description'],
             // Utilisation du nom exact de ta colonne : coordinates
-            'coordinates' => DB::raw("ST_GeomFromText('POINT({$validated['longitude']} {$validated['latitude']})', 4326)"),
+            'location' => DB::raw("ST_GeomFromText('POINT({$validated['longitude']} {$validated['latitude']})', 4326)"),
         ]);
 
         return redirect()
@@ -57,15 +60,18 @@ class LocationController extends Controller
     public function createEnigma(): Response
     {
         // Récupère l'environnement de la mairie pour n'afficher que ses lieux
-        $environment = Environment::where('mairie_id', Auth::id())->firstOrFail();
-        
+      try {
+          $environment = Environment::where('mairie_id', Auth::id())->firstOrFail();
         $locations = Location::where('environment_id', $environment->id)
             ->select('id', 'name')
             ->get();
-        
+
         return Inertia::render('Mairie/Enigmas/Create', [
             'locations' => $locations
         ]);
+      } catch (\Throwable $th) {
+        dd($th);
+      }
     }
 
     /**
