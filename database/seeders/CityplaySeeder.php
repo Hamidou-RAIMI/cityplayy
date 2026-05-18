@@ -48,35 +48,35 @@ class CityplaySeeder extends Seeder
             'updated_at' => now(),
         ]);
 
-        DB::table('locations')->insert([
-            [
-                'environment_id' => $environmentId,
-                'name' => 'Place Amazon',
-                'order' => 1,
-                'coordinates' => DB::raw("ST_GeomFromText('POINT(2.3925 6.3708)')"),
-                'description' => 'Place Amazon, un point de repère populaire à Cotonou.',
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-            [
-                'environment_id' => $environmentId,
-                'name' => 'Cité Ministérielle',
-                'order' => 2,
-                'coordinates' => DB::raw("ST_GeomFromText('POINT(2.3995 6.3692)')"),
-                'description' => 'La Cité Ministérielle, centre administratif de la ville.',
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-            [
-                'environment_id' => $environmentId,
-                'name' => 'Place Étoile Rouge',
-                'order' => 3,
-                'coordinates' => DB::raw("ST_GeomFromText('POINT(2.3954 6.3679)')"),
-                'description' => 'La Place Étoile Rouge, un lieu emblématique de Cotonou.',
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-        ]);
+       DB::table('locations')->insert([
+    [
+        'environment_id' => $environmentId,
+        'name' => 'Place Amazon',
+        'order' => 1,
+        'location' => DB::raw("ST_GeomFromText('POINT(2.3925 6.3708)', 4326)"),
+        'description' => 'Place Amazon, un point de repère populaire à Cotonou.',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ],
+    [
+        'environment_id' => $environmentId,
+        'name' => 'Cité Ministérielle',
+        'order' => 2,
+        'location' => DB::raw("ST_GeomFromText('POINT(2.3995 6.3692)', 4326)"),
+        'description' => 'La Cité Ministérielle, centre administratif de la ville.',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ],
+    [
+        'environment_id' => $environmentId,
+        'name' => 'Place Étoile Rouge',
+        'order' => 3,
+        'location' => DB::raw("ST_GeomFromText('POINT(2.3954 6.3679)', 4326)"),
+        'description' => 'La Place Étoile Rouge, un lieu emblématique de Cotonou.',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ],
+]);
 
         $locationIds = DB::table('locations')
             ->where('environment_id', $environmentId)
