@@ -19,11 +19,21 @@ class ForcePasswordChange
     {
         $user = $request->user();
 
-        if ($user && $user->role === 'mairie' && ! $user->password_changed) {
+        // On vérifie si c'est une mairie qui n'a pas encore changé son pass
+        if ($user && $user->role === 'mairie' && !$user->password_changed) {
             $routeName = $request->route()?->getName();
 
-            if ($routeName !== 'mairie.password.change') {
-                return redirect()->route('mairie.password.change');
+            // 💡 AUTORISATIONS : On ne redirige PAS si on est déjà sur les routes cruciales
+            $allowedRoutes = [
+                'mairie.password.change', // Affichage du formulaire
+                'mairie.password.update', // Soumission du formulaire (POST)
+                'logout'                  // Permettre de se déconnecter
+            ];
+
+            if (!in_array($routeName, $allowedRoutes)) {
+                // Pour Inertia, un redirect()->route() classique fonctionne s'il est fluide,
+                // mais on s'assure qu'il pointe vers une méthode de contrôleur qui utilise Inertia::render
+                return redirect()->guest(route('mairie.password.change'));
             }
         }
 

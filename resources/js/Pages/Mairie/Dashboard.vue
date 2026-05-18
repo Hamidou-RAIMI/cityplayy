@@ -1,0 +1,95 @@
+<template>
+  <div class="min-h-screen bg-slate-950 text-white p-6 font-sans">
+    
+    <header class="flex justify-between items-center mb-10 pb-6 border-b border-white/5">
+      <div>
+        <h1 class="text-3xl font-black tracking-tight uppercase">Mairie de {{ city }}</h1>
+        <p class="text-xs text-neutral-500 font-mono tracking-widest mt-1">Plateforme de gestion CityPlay</p>
+      </div>
+      <button @click="logout" class="bg-red-500/10 text-red-500 border border-red-500/20 px-5 py-2 rounded-2xl text-xs font-bold hover:bg-red-500 hover:text-white transition cursor-pointer">
+        Déconnexion
+      </button>
+    </header>
+
+    <div class="max-w-6xl mx-auto space-y-6">
+      
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div class="bg-slate-900/40 border border-white/5 p-6 rounded-[2rem] relative overflow-hidden">
+          <div class="absolute -right-4 -top-4 w-20 h-20 bg-cyan-500/10 rounded-full blur-2xl"></div>
+          <span class="text-[10px] text-neutral-500 uppercase font-bold tracking-widest">Points GPS</span>
+          <p class="text-4xl font-black mt-2">{{ stats.locations }}</p>
+        </div>
+        
+        <div class="bg-slate-900/40 border border-white/5 p-6 rounded-[2rem] relative overflow-hidden">
+          <div class="absolute -right-4 -top-4 w-20 h-20 bg-emerald-500/10 rounded-full blur-2xl"></div>
+          <span class="text-[10px] text-neutral-500 uppercase font-bold tracking-widest">Énigmes Actives</span>
+          <p class="text-4xl font-black mt-2">{{ stats.enigmas }}</p>
+        </div>
+
+        <div class="bg-slate-900/40 border border-white/5 p-6 rounded-[2rem] relative overflow-hidden">
+          <div class="absolute -right-4 -top-4 w-20 h-20 bg-amber-500/10 rounded-full blur-2xl"></div>
+          <span class="text-[10px] text-neutral-500 uppercase font-bold tracking-widest">Challengers</span>
+          <p class="text-4xl font-black mt-2">{{ stats.players }}</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
+        <div class="bg-white p-8 rounded-[2.5rem] flex flex-col justify-between items-start group">
+          <div class="space-y-2">
+            <h3 class="text-slate-950 text-2xl font-black leading-tight">Cartographier<br>un nouveau lieu.</h3>
+            <p class="text-slate-500 text-sm">Ajoutez un point GPS d'intérêt historique ou culturel.</p>
+          </div>
+          <Link :href="route('mairie.locations.create')" class="mt-6 bg-slate-950 text-white px-6 py-3 rounded-2xl text-xs font-bold group-hover:scale-105 transition">
+            Ouvrir l'éditeur →
+          </Link>
+        </div>
+
+        <div class="bg-cyan-500 p-8 rounded-[2.5rem] flex flex-col justify-between items-start group text-slate-950">
+          <div class="space-y-2">
+            <h3 class="text-2xl font-black leading-tight">Créer une<br>nouvelle énigme.</h3>
+            <p class="opacity-70 text-sm font-medium">Associez un défi intellectuel à une position GPS.</p>
+          </div>
+          <Link :href="route('mairie.enigmas.create')" class="mt-6 bg-slate-950 text-white px-6 py-3 rounded-2xl text-xs font-bold group-hover:scale-105 transition">
+            Lancer l'énigme →
+          </Link>
+        </div>
+      </div>
+
+      <div class="bg-slate-900/40 border border-white/5 rounded-[2.5rem] p-8 mt-6">
+        <h3 class="text-sm font-bold uppercase tracking-widest text-neutral-400 mb-6 px-2">Derniers lieux ajoutés</h3>
+        <div class="space-y-4">
+          <div v-for="loc in recentLocations" :key="loc.id" class="flex justify-between items-center bg-slate-950/50 p-5 rounded-2xl border border-white/5">
+            <div>
+              <p class="font-bold text-sm">{{ loc.name }}</p>
+              <p class="text-[10px] text-neutral-500 font-mono mt-1 italic">{{ loc.coordinates ? 'GPS Validé' : 'Erreur Coordonnées' }}</p>
+            </div>
+            <span class="text-[10px] font-bold bg-white/5 px-3 py-1 rounded-full text-neutral-400">Étape {{ loc.order }}</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { Link, router } from '@inertiajs/vue3';
+
+defineProps({
+  city: String,
+  stats: Object,
+  recentLocations: Array
+});
+
+function logout() {
+  router.post(route('logout'));
+}
+</script>
+
+<style scoped>
+/* Petit effet de grain sur le fond pour le côté premium */
+.min-h-screen {
+  background-image: radial-gradient(circle at 2px 2px, rgba(255,255,255,0.02) 1px, transparent 0);
+  background-size: 40px 40px;
+}
+</style>
