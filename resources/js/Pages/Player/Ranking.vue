@@ -4,26 +4,37 @@ import PlayerLayout from '@/Layouts/PlayerLayout.vue';
 
 <template>
   <PlayerLayout>
-    <div class="space-y-6">
+    <div class="space-y-6 text-slate-700">
       <header>
-        <p class="text-xs uppercase tracking-[0.35em] text-neutral-500">Classement</p>
-        <h1 class="mt-2 text-2xl font-semibold">🏆 Classement</h1>
+        <span class="text-[10px] font-black uppercase tracking-[0.3em] text-slate-400">Performances</span>
+        <h1 class="mt-2 text-3xl font-black tracking-tight text-slate-800">🏆 Classement</h1>
       </header>
 
-      <section class="rounded-[2rem] border border-neutral-800 bg-slate-900/60 p-6">
-        <h2 class="text-lg font-semibold mb-4">Score global</h2>
-        <p class="text-neutral-400">Contenu à venir...</p>
-      </section>
+      <div class="grid gap-6 md:grid-cols-3">
+        <section class="rounded-[2.5rem] border border-white/50 bg-white/35 p-6 shadow-[12px_12px_24px_rgba(163,177,198,0.25),-12px_-12px_24px_#ffffff]">
+          <h2 class="text-base font-black text-slate-800 uppercase tracking-wider mb-2">Score global</h2>
+          <div class="rounded-2xl border border-white/50 bg-white/20 p-4 shadow-sm text-center">
+            <span class="text-3xl block mb-2">🏅</span>
+            <p class="text-slate-400 text-xs font-bold">Fonctionnalité en cours de déploiement...</p>
+          </div>
+        </section>
 
-      <section class="rounded-[2rem] border border-neutral-800 bg-slate-900/60 p-6">
-        <h2 class="text-lg font-semibold mb-4">Top équipes</h2>
-        <p class="text-neutral-400">Contenu à venir...</p>
-      </section>
+        <section class="rounded-[2.5rem] border border-white/50 bg-white/35 p-6 shadow-[12px_12px_24px_rgba(163,177,198,0.25),-12px_-12px_24px_#ffffff]">
+          <h2 class="text-base font-black text-slate-800 uppercase tracking-wider mb-2">Top équipes</h2>
+          <div class="rounded-2xl border border-white/50 bg-white/20 p-4 shadow-sm text-center">
+            <span class="text-3xl block mb-2">👥</span>
+            <p class="text-slate-400 text-xs font-bold">Fonctionnalité en cours de déploiement...</p>
+          </div>
+        </section>
 
-      <section class="rounded-[2rem] border border-neutral-800 bg-slate-900/60 p-6">
-        <h2 class="text-lg font-semibold mb-4">Badges</h2>
-        <p class="text-neutral-400">Contenu à venir...</p>
-      </section>
+        <section class="rounded-[2.5rem] border border-white/50 bg-white/35 p-6 shadow-[12px_12px_24px_rgba(163,177,198,0.25),-12px_-12px_24px_#ffffff]">
+          <h2 class="text-base font-black text-slate-800 uppercase tracking-wider mb-2">Badges</h2>
+          <div class="rounded-2xl border border-white/50 bg-white/20 p-4 shadow-sm text-center">
+            <span class="text-3xl block mb-2">⚡</span>
+            <p class="text-slate-400 text-xs font-bold">Fonctionnalité en cours de déploiement...</p>
+          </div>
+        </section>
+      </div>
     </div>
   </PlayerLayout>
 </template>

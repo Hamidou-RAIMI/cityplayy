@@ -21,9 +21,38 @@ public function joinGame($token)
         return redirect()->route('player.home')->with('error', 'Lien d\'invitation invalide.');
     }
 
+    $environment = DB::table('environments')->where('id', $invitation->environment_id)->first();
+    
+    // Obtenir le centre ou premier lieu de la ville pour la géolocalisation
+    $firstLocation = DB::table('locations')
+        ->where('environment_id', $invitation->environment_id)
+        ->orderBy('order')
+        ->first();
+
+    $centerCoords = null;
+    if ($firstLocation) {
+        $locWithCoords = DB::table('locations')
+            ->where('id', $firstLocation->id)
+            ->selectRaw("ST_AsText(location) as location_wkt")
+            ->first();
+
+        if ($locWithCoords && str_starts_with($locWithCoords->location_wkt, 'POINT(')) {
+            $point = trim(substr($locWithCoords->location_wkt, 6), ')');
+            $parts = explode(' ', $point);
+            if (count($parts) === 2) {
+                $centerCoords = [
+                    'longitude' => (float)$parts[0],
+                    'latitude' => (float)$parts[1],
+                ];
+            }
+        }
+    }
+
     // On affiche l'interface du jeu et on passe le token au composant Vue
     return \Inertia\Inertia::render('Player/ActiveGame', [
-        'token' => $token
+        'token' => $token,
+        'environment' => $environment,
+        'centerCoords' => $centerCoords,
     ]);
 }
     /**
@@ -31,59 +60,310 @@ public function joinGame($token)
      * Appelé en arrière-plan (Axios) dès que le jjoueur ouvre la page du jeu.
      */
 
-    public function startGame(Request $request): JsonResponse
+    public function startGame(Request $request, \App\Services\ParcoursGenerator $generator): JsonResponse
     {
-        $validated = $request->validate([
-            'token' => ['required', 'string', 'exists:invitations,token'],
-            'mode' => ['required', 'string', 'in:solo,equipe,challenge'],
-        ]);
-
         $user = $request->user();
 
-        // 1. Récupérer l'invitation liée au token de la mairie
-        $invitation = DB::table('invitations')
-            ->where('token', $validated['token'])
-            ->first();
+        // 1. Si on ne transmet pas de paramètres de configuration de nouvelle session (pas de difficulty),
+        // on vérifie s'il existe une session active pour ce joueur (avec ou sans jeton)
+        if (!$request->has('difficulty')) {
+            $validated = $request->validate([
+                'token' => ['nullable', 'string', 'exists:invitations,token'],
+                'challenge_token' => ['nullable', 'string', 'exists:game_sessions,invite_token'],
+            ]);
 
-        // 2. Vérifier si une session active existe déjà pour ce joueur dans cette ville
-        $existingSession = DB::table('game_sessions')
-            ->where('user_id', $user->id)
-            ->where('environment_id', $invitation->environment_id)
-            ->whereIn('status', ['en_cours', 'pause'])
-            ->first();
+            $environmentId = null;
+            if (!empty($validated['token'])) {
+                $invitation = DB::table('invitations')->where('token', $validated['token'])->first();
+                if ($invitation) {
+                    $environmentId = $invitation->environment_id;
+                }
+            }
 
-        if ($existingSession) {
+            // Si un token de challenge est fourni, on tente de rejoindre cette session de challenge
+            if (!empty($validated['challenge_token'])) {
+                $challengeSession = DB::table('game_sessions')
+                    ->where('invite_token', $validated['challenge_token'])
+                    ->whereIn('status', ['en_cours', 'pause'])
+                    ->first();
+                if ($challengeSession) {
+                    DB::table('users')->where('id', $user->id)->update(['active_challenge_session_id' => $challengeSession->id]);
+                    $existingSession = $challengeSession;
+                }
+            }
+
+            // Si l'utilisateur fait partie d'une équipe, on vérifie si le créateur a déjà lancé la partie
+            $teamId = DB::table('team_user')->where('user_id', $user->id)->value('team_id');
+            if ($teamId) {
+                $teamCreatorId = DB::table('teams')->where('id', $teamId)->value('creator_id');
+                if ($user->id !== $teamCreatorId) {
+                    $creatorSessionQuery = DB::table('game_sessions')
+                        ->where('user_id', $teamCreatorId)
+                        ->whereIn('status', ['en_cours', 'pause']);
+
+                    if ($environmentId) {
+                        $creatorSessionQuery->where('environment_id', $environmentId);
+                    }
+
+                    $creatorSession = $creatorSessionQuery->first();
+
+                    if ($creatorSession) {
+                        // On vérifie si ce membre a déjà sa session répliquée
+                        $existingSession = DB::table('game_sessions')
+                            ->where('user_id', $user->id)
+                            ->where('environment_id', $creatorSession->environment_id)
+                            ->whereIn('status', ['en_cours', 'pause'])
+                            ->first();
+
+                        if (!$existingSession) {
+                            // On réplique la session du créateur de l'équipe pour ce membre
+                            $newSessionId = DB::table('game_sessions')->insertGetId([
+                                'user_id' => $user->id,
+                                'environment_id' => $creatorSession->environment_id,
+                                'mode' => 'equipe',
+                                'locomotion' => $creatorSession->locomotion,
+                                'difficulty' => $creatorSession->difficulty,
+                                'time_remaining' => $creatorSession->time_remaining,
+                                'status' => 'en_cours',
+                                'total_steps' => $creatorSession->total_steps ?? 0,
+                                'solved_count' => $creatorSession->solved_count ?? 0,
+                                'abandoned_count' => $creatorSession->abandoned_count ?? 0,
+                                'created_at' => now(),
+                                'updated_at' => now(),
+                            ]);
+                            $existingSession = DB::table('game_sessions')->where('id', $newSessionId)->first();
+                        }
+                    }
+                }
+            }
+
+            // Si l'utilisateur est lié à une session de challenge active
+            if (!isset($existingSession) && $user->active_challenge_session_id) {
+                $challengeSession = DB::table('game_sessions')
+                    ->where('id', $user->active_challenge_session_id)
+                    ->whereIn('status', ['en_cours', 'pause'])
+                    ->first();
+                if ($challengeSession) {
+                    $existingSession = $challengeSession;
+                } else {
+                    DB::table('users')->where('id', $user->id)->update(['active_challenge_session_id' => null]);
+                }
+            }
+
+            if (!isset($existingSession)) {
+                $existingSessionQuery = DB::table('game_sessions')
+                    ->where('user_id', $user->id)
+                    ->whereIn('status', ['en_cours', 'pause']);
+
+                if ($environmentId) {
+                    $existingSessionQuery->where('environment_id', $environmentId);
+                }
+
+                $existingSession = $existingSessionQuery->first();
+            }
+
+            if ($existingSession) {
+                // Régénérer le parcours dynamiquement avec les paramètres de la session existante
+                $steps = $generator->generate(
+                    max(5, (int)($existingSession->time_remaining / 60)),
+                    $existingSession->locomotion,
+                    $existingSession->difficulty,
+                    $existingSession->environment_id
+                );
+
+                if (empty($steps)) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Aucun parcours disponible pour cette configuration de session existante.',
+                    ], 422);
+                }
+
+                // Déterminer quelles énigmes ont déjà été résolues
+                $solvedEnigmaIds = DB::table('enigma_user')
+                    ->where('session_id', $existingSession->id)
+                    ->where('user_id', $user->id)
+                    ->pluck('enigma_id')
+                    ->toArray();
+
+                $currentStepIndex = 0;
+                foreach ($steps as $index => $step) {
+                    if (!in_array($step['enigma']->id, $solvedEnigmaIds)) {
+                        $currentStepIndex = $index;
+                        break;
+                    }
+                }
+
+                $isCompleted = count($steps) > 0 && count($solvedEnigmaIds) === count($steps);
+
+                // Obtenir le premier lieu de la ville pour la géolocalisation
+                $firstLocation = DB::table('locations')
+                    ->where('environment_id', $existingSession->environment_id)
+                    ->orderBy('order')
+                    ->first();
+
+                $centerCoords = null;
+                if ($firstLocation) {
+                    $locWithCoords = DB::table('locations')
+                        ->where('id', $firstLocation->id)
+                        ->selectRaw("ST_AsText(location) as location_wkt")
+                        ->first();
+
+                    if ($locWithCoords && str_starts_with($locWithCoords->location_wkt, 'POINT(')) {
+                        $point = trim(substr($locWithCoords->location_wkt, 6), ')');
+                        $parts = explode(' ', $point);
+                        if (count($parts) === 2) {
+                            $centerCoords = [
+                                'longitude' => (float)$parts[0],
+                                'latitude' => (float)$parts[1],
+                            ];
+                        }
+                    }
+                }
+
+                return response()->json([
+                    'success' => true,
+                    'has_active_session' => true,
+                    'is_completed' => $isCompleted,
+                    'session_id' => $existingSession->id,
+                    'environment_id' => $existingSession->environment_id,
+                    'center_coords' => $centerCoords,
+                    'mode' => $existingSession->mode,
+                    'locomotion' => $existingSession->locomotion,
+                    'difficulty' => $existingSession->difficulty,
+                    'time_remaining' => $existingSession->time_remaining,
+                    'steps' => $steps,
+                    'current_step_index' => $currentStepIndex,
+                    'solved_steps' => $solvedEnigmaIds,
+                    'invite_token' => $existingSession->invite_token,
+                ]);
+            }
+
+            // Pas de session active en cours
             return response()->json([
-                'success' => true,
-                'message' => 'Reprise de la partie en cours.',
-                'session_id' => $existingSession->id,
-                'mode' => $existingSession->mode,
-                'status' => $existingSession->status,
+                'success' => false,
+                'has_active_session' => false,
+                'message' => 'Aucune session active. Veuillez configurer et démarrer la partie.',
             ]);
         }
 
-        // 3. Créer une nouvelle session de jeu officielle
+        // 2. Sinon, c'est une demande de création de nouvelle session !
+        $validated = $request->validate([
+            'token' => ['nullable', 'string', 'exists:invitations,token'],
+            'city_id' => ['nullable', 'integer', 'exists:environments,id'],
+            'mode' => ['required', 'string', 'in:solo,equipe,challenge'],
+            'difficulty' => ['required', 'string', 'in:enfant,1,2,3'],
+            'locomotion' => ['required', 'string', 'in:pieds,velo,voiture'],
+            'time_in_minutes' => ['required', 'integer', 'min:1'],
+        ]);
+
+        if (empty($validated['token']) && empty($validated['city_id'])) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Veuillez fournir un jeton d\'invitation ou sélectionner une ville.',
+            ], 422);
+        }
+
+        $environmentId = null;
+        if (!empty($validated['token'])) {
+            $invitation = DB::table('invitations')->where('token', $validated['token'])->first();
+            $environmentId = $invitation->environment_id;
+        } else {
+            $environmentId = $validated['city_id'];
+        }
+
+        // Si l'utilisateur fait partie d'une équipe et qu'il n'est pas le créateur, on s'assure qu'il n'essaie pas de créer manuellement
+        $teamId = DB::table('team_user')->where('user_id', $user->id)->value('team_id');
+        if ($teamId) {
+            $teamCreatorId = DB::table('teams')->where('id', $teamId)->value('creator_id');
+            if ($user->id !== $teamCreatorId) {
+                return response()->json([
+                    'success' => false,
+                    'message' => "Seul le créateur de l'équipe peut configurer et lancer la partie. Veuillez patienter.",
+                ], 403);
+            }
+        }
+
+        // Générer le parcours via le service
+        $steps = $generator->generate(
+            $validated['time_in_minutes'],
+            $validated['locomotion'],
+            $validated['difficulty'],
+            $environmentId
+        );
+
+        if (empty($steps)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Aucun parcours disponible pour cette configuration.',
+            ], 422);
+        }
+
+        // Si une énigme de départ spécifique a été demandée, on réorganise le parcours pour qu'elle soit en premier
+        if ($request->has('start_enigma_id')) {
+            $startEnigmaId = (int)$request->input('start_enigma_id');
+            $foundIndex = null;
+            foreach ($steps as $idx => $step) {
+                if (isset($step['enigma']) && $step['enigma']->id === $startEnigmaId) {
+                    $foundIndex = $idx;
+                    break;
+                }
+            }
+            if ($foundIndex !== null) {
+                $targetStep = $steps[$foundIndex];
+                unset($steps[$foundIndex]);
+                array_unshift($steps, $targetStep);
+                $steps = array_values($steps);
+            }
+        }
+
+        // Terminer les anciennes sessions actives de l'utilisateur pour éviter les conflits
+        DB::table('game_sessions')
+            ->where('user_id', $user->id)
+            ->whereIn('status', ['en_cours', 'pause'])
+            ->update(['status' => 'termine', 'updated_at' => now()]);
+
+        $inviteToken = ($validated['mode'] === 'challenge') ? 'CH-' . strtoupper(Str::random(8)) : null;
+
         $sessionId = DB::table('game_sessions')->insertGetId([
             'user_id' => $user->id,
-            'environment_id' => $invitation->environment_id,
+            'environment_id' => $environmentId,
             'mode' => $validated['mode'],
+            'locomotion' => $validated['locomotion'],
+            'difficulty' => $validated['difficulty'],
+            'time_remaining' => $validated['time_in_minutes'] * 60,
             'status' => 'en_cours',
-            'time_remaining' => 3600, // 1 heure par défaut
+            'invite_token' => $inviteToken,
+            'total_steps' => count($steps),
+            'solved_count' => 0,
+            'abandoned_count' => 0,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
 
-        // 4. Mettre à jour le compteur d'utilisations du lien de la mairie
-        DB::table('invitations')
-            ->where('token', $validated['token'])
-            ->increment('uses_count');
+        if ($validated['mode'] === 'challenge') {
+            DB::table('users')->where('id', $user->id)->update(['active_challenge_session_id' => $sessionId]);
+        }
+
+        if (!empty($validated['token'])) {
+            // Mettre à jour le compteur d'utilisations du lien de la mairie
+            DB::table('invitations')
+                ->where('token', $validated['token'])
+                ->increment('uses_count');
+        }
 
         return response()->json([
             'success' => true,
-            'message' => 'Nouvelle partie démarrée avec succès !',
+            'has_active_session' => true,
             'session_id' => $sessionId,
             'mode' => $validated['mode'],
-            'status' => 'en_cours',
+            'locomotion' => $validated['locomotion'],
+            'difficulty' => $validated['difficulty'],
+            'time_remaining' => $validated['time_in_minutes'] * 60,
+            'invite_token' => $inviteToken,
+            'steps' => $steps,
+            'current_step_index' => 0,
+            'solved_steps' => [],
+            'message' => 'Nouvelle partie démarrée avec succès !',
         ]);
     }
 
@@ -119,7 +399,7 @@ public function joinGame($token)
         $distance = DB::table('locations')
             ->where('id', $location->id)
             ->selectRaw(
-                "ST_Distance_Sphere(coordinates, ST_GeomFromText(CONCAT('POINT(', ?, ' ', ?, ')'))) as distance",
+                "ST_Distance_Sphere(location, ST_GeomFromText(CONCAT('POINT(', ?, ' ', ?, ')'))) as distance",
                 [$validated['longitude'], $validated['latitude']]
             )
             ->value('distance');
@@ -173,7 +453,10 @@ public function joinGame($token)
             }
         }
 
-        DB::table('game_sessions')->where('id', $session->id)->update(['updated_at' => now()]);
+        DB::table('game_sessions')->where('id', $session->id)->update([
+            'solved_count' => DB::raw('solved_count + 1'),
+            'updated_at' => now()
+        ]);
 
         return response()->json([
             'success' => true,
@@ -237,6 +520,8 @@ public function joinGame($token)
             'missed_location_ids.*' => ['integer', 'exists:locations,id'],
         ]);
 
+        $user = $request->user();
+
         $session = DB::table('game_sessions')->where('id', $validated['session_id'])->first();
         if (! $session) {
             return response()->json(['success' => false, 'message' => 'Session introuvable.'], 404);
@@ -263,7 +548,7 @@ public function joinGame($token)
             $missedLocations = DB::table('locations')
                 ->whereIn('id', $validated['missed_location_ids'])
                 ->select('id', 'name', 'description', DB::raw(
-                    "ST_Distance_Sphere(coordinates, ST_GeomFromText(CONCAT('POINT(', ?, ' ', ?, ')'))) as distance",
+                    "ST_Distance_Sphere(location, ST_GeomFromText(CONCAT('POINT(', ?, ' ', ?, ')'))) as distance",
                     [$validated['current_longitude'], $validated['current_latitude']]
                 ))
                 ->orderBy('distance')
@@ -278,10 +563,20 @@ public function joinGame($token)
                 });
         }
 
-        DB::table('game_sessions')->where('id', $session->id)->update(['status' => 'termine', 'updated_at' => now()]);
+        $solvedCount = $validated['solved_count'] ?? $session->solved_count ?? 0;
+        $totalSteps = $validated['total_steps'] ?? $session->total_steps ?? max(1, $solvedCount + count($missedLocations));
+        $abandonedCount = max(0, $totalSteps - $solvedCount);
 
-        $solvedCount = $validated['solved_count'] ?? 0;
-        $totalSteps = $validated['total_steps'] ?? max(1, $solvedCount + count($missedLocations));
+        DB::table('game_sessions')->where('id', $session->id)->update([
+            'status' => 'termine',
+            'total_steps' => $totalSteps,
+            'solved_count' => $solvedCount,
+            'abandoned_count' => $abandonedCount,
+            'updated_at' => now()
+        ]);
+
+        DB::table('users')->where('id', $user->id)->update(['active_challenge_session_id' => null]);
+
         $successRatio = round(($solvedCount / $totalSteps) * 100, 2);
 
         return response()->json([

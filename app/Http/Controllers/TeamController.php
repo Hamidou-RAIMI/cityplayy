@@ -101,4 +101,82 @@ class TeamController extends Controller
             'team_name' => $team->name,
         ]);
     }
+
+    /**
+     * Créer une équipe (API Web)
+     */
+    public function store(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+        ]);
+
+        $user = $request->user();
+        $inviteToken = Str::random(10);
+
+        $teamId = DB::table('teams')->insertGetId([
+            'name' => $validated['name'],
+            'creator_id' => $user->id,
+            'invite_token' => $inviteToken,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('team_user')->insert([
+            'team_id' => $teamId,
+            'user_id' => $user->id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Équipe créée avec succès.',
+            'team' => [
+                'id' => $teamId,
+                'name' => $validated['name'],
+                'invite_token' => $inviteToken,
+                'invite_url' => route('player.game.default') . '?team_token=' . $inviteToken,
+            ]
+        ]);
+    }
+
+    /**
+     * Récupérer l'équipe active de l'utilisateur (API Web)
+     */
+    public function getActiveTeam(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        $team = DB::table('teams')
+            ->join('team_user', 'teams.id', '=', 'team_user.team_id')
+            ->where('team_user.user_id', $user->id)
+            ->select('teams.*')
+            ->orderBy('teams.created_at', 'desc')
+            ->first();
+
+        if (!$team) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Aucune équipe active.',
+            ]);
+        }
+
+        $members = DB::table('team_user')
+            ->join('users', 'team_user.user_id', '=', 'users.id')
+            ->where('team_user.team_id', $team->id)
+            ->select('users.id', 'users.name')
+            ->get();
+
+        return response()->json([
+            'success' => true,
+            'team' => [
+                'id' => $team->id,
+                'name' => $team->name,
+                'invite_token' => $team->invite_token,
+                'invite_url' => route('player.game.default') . '?team_token=' . $team->invite_token,
+                'members' => $members,
+            ]
+        ]);
+    }
 }

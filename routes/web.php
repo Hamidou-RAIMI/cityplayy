@@ -6,23 +6,24 @@ use App\Http\Controllers\CityDashboardController;
 use App\Http\Controllers\LocationController;
 use App\Http\Controllers\MairieController;
 use App\Http\Controllers\PlayerController;
+use App\Http\Controllers\PublicController;
 use App\Http\Controllers\TeamController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
-Route::get('/', function () {
-    return Inertia::render('Welcome');
-});
+// -------------------------------------------------------------
+// PAGES PUBLIQUES
+// -------------------------------------------------------------
+Route::get('/', [PublicController::class, 'index'])->name('public.index');
+Route::get('/ville/{id}', [PublicController::class, 'showCity'])->name('public.city.show');
 
 // -------------------------------------------------------------
 // ESPACE JOUEUR (Protégé par le rôle joueur)
 // -------------------------------------------------------------
 Route::middleware(['auth', 'check.role:joueur'])->group(function () {
-    
+
     // Navigation générale (Web / Inertia)
-    Route::get('/home', function () {
-        return Inertia::render('Player/Homeplayer');
-    })->name('player.home');
+    Route::get('/home', [PlayerController::class, 'homeplayer'])->name('player.home');
 
     Route::get('/dashboard', function () {
         return Inertia::render('Player/Dashboard');
@@ -34,10 +35,11 @@ Route::middleware(['auth', 'check.role:joueur'])->group(function () {
     Route::get('/classement', [PlayerController::class, 'ranking'])->name('player.ranking');
     Route::get('/notifications', [PlayerController::class, 'notifications'])->name('player.notifications');
     Route::get('/profil', [PlayerController::class, 'profile'])->name('player.profile');
+    Route::get('/game', [PlayerController::class, 'home'])->name('player.game');
 
     // 1. Quand le joueur clique sur le lien WhatsApp de la mairie (Rendu Inertia via joinGame)
     Route::get('/game/{token}', [GameController::class, 'joinGame'])->name('player.game');
-    
+
     // 2. Route par défaut si l'accès à la page de jeu se fait sans token
     Route::get('/game', function () {
         return Inertia::render('Player/ActiveGame');
@@ -47,8 +49,15 @@ Route::middleware(['auth', 'check.role:joueur'])->group(function () {
         return Inertia::render('Player/GameSuccess');
     })->name('player.success');
 
+    Route::get('/api/villes', [App\Http\Controllers\Api\EnvironmentController::class, 'index'])->name('game.cities');
     Route::post('/api/game/start', [GameController::class, 'startGame'])->name('game.start');
     Route::post('/api/game/verify', [GameController::class, 'checkPosition'])->name('game.verify');
+    Route::post('/api/game/end', [GameController::class, 'pauseOrTerminate'])->name('game.end');
+    
+    // Routes pour le jeu en équipe (Session Web)
+    Route::post('/api/team/create', [TeamController::class, 'store'])->name('team.create');
+    Route::post('/api/team/join', [TeamController::class, 'joinByInviteToken'])->name('team.join');
+    Route::get('/api/team/active', [TeamController::class, 'getActiveTeam'])->name('team.active');
 });
 
 // -------------------------------------------------------------
@@ -75,7 +84,7 @@ Route::middleware(['auth', 'check.role:super_admin'])->group(function () {
 // ESPACE MAIRIE
 // -------------------------------------------------------------
 Route::middleware(['auth', 'check.role:mairie'])->group(function () {
-    
+
     // 1. Route de changement de mot de passe (Hors middleware force pour éviter les boucles infinies)
     Route::get('/mairie/password-change', [CityDashboardController::class, 'showPasswordChangeForm'])->name('mairie.password.change');
     Route::post('/mairie/password-change', [CityDashboardController::class, 'updatePassword'])->name('mairie.password.update');
@@ -84,10 +93,8 @@ Route::middleware(['auth', 'check.role:mairie'])->group(function () {
     Route::middleware(['force.password.change'])->group(function () {
         Route::get('/mairie/dashboard', [MairieController::class, 'dashboard'])->name('mairie.dashboard');
         Route::get('/mairie/lieux', [MairieController::class, 'locations'])->name('mairie.locations');
-        // Route::get('/mairie/enigmes', [MairieController::class, 'enigmas'])->name('mairie.enigmas.create');
         Route::get('/mairie/enigmes', [MairieController::class, 'enigmas'])->name('mairie.enigmas');
         Route::get('/mairie/parcours', [MairieController::class, 'games'])->name('mairie.games');
-        Route::get('/mairies/parcours', [MairieController::class, 'games'])->name('mairie.games.create');
         Route::get('/mairie/equipes', [MairieController::class, 'teams'])->name('mairie.teams');
         Route::get('/mairie/evenements', [MairieController::class, 'events'])->name('mairie.events');
         Route::get('/mairie/analytics', [MairieController::class, 'analytics'])->name('mairie.analytics');
@@ -96,9 +103,13 @@ Route::middleware(['auth', 'check.role:mairie'])->group(function () {
 
         Route::get('/mairie/locations/create', [LocationController::class, 'create'])->name('mairie.locations.create');
         Route::post('/mairie/locations', [LocationController::class, 'store'])->name('mairie.locations.store');
+        Route::delete('/mairie/locations/{id}', [LocationController::class, 'destroy'])->name('mairie.locations.destroy');
         Route::get('/mairie/enigmas/create', [LocationController::class, 'createEnigma'])->name('mairie.enigmas.create');
         Route::post('/mairie/enigmas', [LocationController::class, 'storeEnigma'])->name('mairie.enigmas.store');
-        
+        Route::get('/mairie/enigmas/{id}/edit', [LocationController::class, 'editEnigma'])->name('mairie.enigmas.edit');
+        Route::put('/mairie/enigmas/{id}', [LocationController::class, 'updateEnigma'])->name('mairie.enigmas.update');
+        Route::delete('/mairie/enigmas/{id}', [LocationController::class, 'destroyEnigma'])->name('mairie.enigmas.destroy');
+
         // Génération de l'invitation unique
         Route::post('/mairie/invitations', [TeamController::class, 'generateInvite'])->name('mairie.invitations.generate');
     });

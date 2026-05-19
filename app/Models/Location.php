@@ -15,6 +15,8 @@ protected $fillable = [
     'name',
     'order',
     'description',
+    'history',
+    'image_path',
     'environment_id',
     'location'
 ];
