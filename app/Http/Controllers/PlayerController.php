@@ -24,6 +24,42 @@ class PlayerController extends Controller
         ]);
     }
 
+    public function homeplayer()
+    {
+        $player = Auth::user();
+        
+        $resolvedCount = \Illuminate\Support\Facades\DB::table('enigma_user')
+            ->where('user_id', $player->id)
+            ->count();
+            
+        $citiesExploredCount = \Illuminate\Support\Facades\DB::table('game_sessions')
+            ->where('user_id', $player->id)
+            ->distinct('environment_id')
+            ->count('environment_id');
+            
+        $abandonedCount = \Illuminate\Support\Facades\DB::table('game_sessions')
+            ->where('user_id', $player->id)
+            ->sum('abandoned_count');
+
+        $activeChallengesCount = \Illuminate\Support\Facades\DB::table('game_sessions')
+            ->where('mode', 'challenge')
+            ->where('status', 'en_cours')
+            ->where(function ($query) use ($player) {
+                $query->where('user_id', $player->id)
+                      ->orWhere('id', $player->active_challenge_session_id);
+            })
+            ->count();
+
+        return Inertia::render('Player/Homeplayer', [
+            'userPseudo' => $player->name ?? $player->username ?? 'Aventurier',
+            'levelBadge' => max(1, (int)floor($resolvedCount / 3) + 1),
+            'citiesExplored' => (int)$citiesExploredCount,
+            'puzzlesSolved' => (int)$resolvedCount,
+            'abandonedCount' => (int)$abandonedCount,
+            'activeChallenges' => (int)$activeChallengesCount
+        ]);
+    }
+
     public function map()
     {
         $environments = Environment::with('locations')->get();
@@ -37,7 +73,28 @@ class PlayerController extends Controller
 
     public function enigmas()
     {
-        $environments = Environment::with('locations.enigmas')->get();
+        $environments = Environment::with('locations.enigmas')->get()->map(function ($env) {
+            $firstLoc = $env->locations->sortBy('order')->first();
+            $centerCoords = null;
+            if ($firstLoc) {
+                $locWithWkt = \Illuminate\Support\Facades\DB::table('locations')
+                    ->where('id', $firstLoc->id)
+                    ->selectRaw("ST_AsText(location) as location_wkt")
+                    ->first();
+                if ($locWithWkt && str_starts_with($locWithWkt->location_wkt, 'POINT(')) {
+                    $point = trim(substr($locWithWkt->location_wkt, 6), ')');
+                    $parts = explode(' ', $point);
+                    if (count($parts) === 2) {
+                        $centerCoords = [
+                            'longitude' => (float)$parts[0],
+                            'latitude' => (float)$parts[1],
+                        ];
+                    }
+                }
+            }
+            $env->center_coords = $centerCoords;
+            return $env;
+        });
         
         return Inertia::render('Player/Enigmas', [
             'environments' => $environments,

@@ -23,9 +23,7 @@ Route::get('/ville/{id}', [PublicController::class, 'showCity'])->name('public.c
 Route::middleware(['auth', 'check.role:joueur'])->group(function () {
 
     // Navigation générale (Web / Inertia)
-    Route::get('/home', function () {
-        return Inertia::render('Player/Homeplayer');
-    })->name('player.home');
+    Route::get('/home', [PlayerController::class, 'homeplayer'])->name('player.home');
 
     Route::get('/dashboard', function () {
         return Inertia::render('Player/Dashboard');
@@ -51,8 +49,15 @@ Route::middleware(['auth', 'check.role:joueur'])->group(function () {
         return Inertia::render('Player/GameSuccess');
     })->name('player.success');
 
+    Route::get('/api/villes', [App\Http\Controllers\Api\EnvironmentController::class, 'index'])->name('game.cities');
     Route::post('/api/game/start', [GameController::class, 'startGame'])->name('game.start');
     Route::post('/api/game/verify', [GameController::class, 'checkPosition'])->name('game.verify');
+    Route::post('/api/game/end', [GameController::class, 'pauseOrTerminate'])->name('game.end');
+    
+    // Routes pour le jeu en équipe (Session Web)
+    Route::post('/api/team/create', [TeamController::class, 'store'])->name('team.create');
+    Route::post('/api/team/join', [TeamController::class, 'joinByInviteToken'])->name('team.join');
+    Route::get('/api/team/active', [TeamController::class, 'getActiveTeam'])->name('team.active');
 });
 
 // -------------------------------------------------------------
@@ -98,8 +103,12 @@ Route::middleware(['auth', 'check.role:mairie'])->group(function () {
 
         Route::get('/mairie/locations/create', [LocationController::class, 'create'])->name('mairie.locations.create');
         Route::post('/mairie/locations', [LocationController::class, 'store'])->name('mairie.locations.store');
+        Route::delete('/mairie/locations/{id}', [LocationController::class, 'destroy'])->name('mairie.locations.destroy');
         Route::get('/mairie/enigmas/create', [LocationController::class, 'createEnigma'])->name('mairie.enigmas.create');
         Route::post('/mairie/enigmas', [LocationController::class, 'storeEnigma'])->name('mairie.enigmas.store');
+        Route::get('/mairie/enigmas/{id}/edit', [LocationController::class, 'editEnigma'])->name('mairie.enigmas.edit');
+        Route::put('/mairie/enigmas/{id}', [LocationController::class, 'updateEnigma'])->name('mairie.enigmas.update');
+        Route::delete('/mairie/enigmas/{id}', [LocationController::class, 'destroyEnigma'])->name('mairie.enigmas.destroy');
 
         // Génération de l'invitation unique
         Route::post('/mairie/invitations', [TeamController::class, 'generateInvite'])->name('mairie.invitations.generate');

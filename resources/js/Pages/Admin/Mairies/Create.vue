@@ -23,7 +23,7 @@
               type="text"
               required
               class="mt-2 w-full rounded-xl border border-neutral-700 bg-slate-950/70 px-4 py-3 text-white placeholder-neutral-600 focus:border-cyan-500 focus:outline-none"
-              placeholder="Ex: Mairie de Paris"
+              placeholder="Ex: Mairie de cotonou"
             />
           </div>
 
@@ -51,7 +51,7 @@
               type="text"
               required
               class="mt-2 w-full rounded-xl border border-neutral-700 bg-slate-950/70 px-4 py-3 text-white placeholder-neutral-600 focus:border-cyan-500 focus:outline-none"
-              placeholder="Ex: Paris"
+              placeholder="Ex: Cotonou"
             />
           </div>
 

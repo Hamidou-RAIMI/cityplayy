@@ -34,17 +34,26 @@ class LocationController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'order' => ['required', 'integer'],
             'description' => ['required', 'string', 'max:500'],
+            'history' => ['nullable', 'string'],
             'latitude' => ['required', 'numeric', 'between:-90,90'],
             'longitude' => ['required', 'numeric', 'between:-180,180'],
+            'image' => ['nullable', 'image', 'max:2048'],
         ]);
 
         // On récupère automatiquement l'environnement de la mairie connectée
         $environment = Environment::where('mairie_id', Auth::id())->firstOrFail();
 
+        $imagePath = null;
+        if ($request->hasFile('image')) {
+            $imagePath = $request->file('image')->store('locations', 'public');
+        }
+
         $environment->locations()->create([
             'name' => $validated['name'],
             'order' => $validated['order'],
             'description' => $validated['description'],
+            'history' => $validated['history'] ?? null,
+            'image_path' => $imagePath ? 'storage/' . $imagePath : null,
             // Utilisation du nom exact de ta colonne : coordinates
             'location' => DB::raw("ST_GeomFromText('POINT({$validated['longitude']} {$validated['latitude']})', 4326)"),
         ]);
@@ -140,5 +149,78 @@ class LocationController extends Controller
             'options' => ['demander_indice', 'voir_solution', 'sauter'],
             'distance' => $distance,
         ], 422);
+    }
+
+    /**
+     * Éditer une énigme (Mairie)
+     */
+    public function editEnigma($id): Response
+    {
+        $enigma = Enigma::findOrFail($id);
+        $environment = Environment::where('mairie_id', Auth::id())->firstOrFail();
+        $locations = Location::where('environment_id', $environment->id)
+            ->select('id', 'name')
+            ->get();
+
+        return Inertia::render('Mairie/Enigmas/Edit', [
+            'enigma' => $enigma,
+            'locations' => $locations
+        ]);
+    }
+
+    /**
+     * Mettre à jour une énigme (Mairie)
+     */
+    public function updateEnigma(Request $request, $id): RedirectResponse
+    {
+        $validated = $request->validate([
+            'location_id' => ['required', 'integer', 'exists:locations,id'],
+            'difficulty' => ['required', 'string'],
+            'question_text' => ['required', 'string'],
+            'description' => ['nullable', 'string'],
+            'hint_text' => ['nullable', 'string'],
+            'hints' => ['nullable', 'array'],
+            'hints.*' => ['nullable', 'string'],
+        ]);
+
+        $enigma = Enigma::findOrFail($id);
+        $enigma->update([
+            'location_id' => $validated['location_id'],
+            'difficulty' => $validated['difficulty'],
+            'question_text' => $validated['question_text'],
+            'description' => $validated['description'] ?? null,
+            'hint_text' => $validated['hint_text'] ?? null,
+            'hints' => $validated['hints'] ?? null,
+        ]);
+
+        return redirect()
+            ->route('mairie.enigmas')
+            ->with('success', 'Énigme mise à jour avec succès.');
+    }
+
+    /**
+     * Supprimer une énigme (Mairie)
+     */
+    public function destroyEnigma($id): RedirectResponse
+    {
+        $enigma = Enigma::findOrFail($id);
+        $enigma->delete();
+
+        return redirect()
+            ->route('mairie.enigmas')
+            ->with('success', 'Énigme supprimée avec succès.');
+    }
+
+    /**
+     * Supprimer un lieu (Mairie)
+     */
+    public function destroy($id): RedirectResponse
+    {
+        $location = Location::findOrFail($id);
+        $location->delete();
+
+        return redirect()
+            ->route('mairie.locations')
+            ->with('success', 'Lieu supprimé avec succès.');
     }
 }

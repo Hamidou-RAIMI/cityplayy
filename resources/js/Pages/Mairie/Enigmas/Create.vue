@@ -46,7 +46,7 @@ function submit() {
   <MairieLayout>
     <div class="space-y-6">
       <header>
-        <h1 class="text-2xl font-semibold">🧩 Créer une énigme</h1>
+        <h1 class="text-2xl font-semibold">Créer une énigme</h1>
       </header>
 
       <section class="rounded-[2rem] border border-neutral-800 bg-slate-900/60 p-8">

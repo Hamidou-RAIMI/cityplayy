@@ -14,7 +14,29 @@ class EnvironmentController extends Controller
     {
         $environments = DB::table('environments')
             ->select('id', 'name')
-            ->get();
+            ->get()
+            ->map(function ($env) {
+                // Obtenir le premier lieu de la ville pour définir le centre
+                $firstLoc = DB::table('locations')
+                    ->where('environment_id', $env->id)
+                    ->orderBy('order')
+                    ->selectRaw("ST_AsText(location) as location_wkt")
+                    ->first();
+
+                $centerCoords = null;
+                if ($firstLoc && str_starts_with($firstLoc->location_wkt, 'POINT(')) {
+                    $point = trim(substr($firstLoc->location_wkt, 6), ')');
+                    $parts = explode(' ', $point);
+                    if (count($parts) === 2) {
+                        $centerCoords = [
+                            'longitude' => (float)$parts[0],
+                            'latitude' => (float)$parts[1],
+                        ];
+                    }
+                }
+                $env->center_coords = $centerCoords;
+                return $env;
+            });
 
         return response()->json([
             'success' => true,
@@ -51,6 +73,7 @@ class EnvironmentController extends Controller
 
         $sessionId = DB::table('game_sessions')->insertGetId([
             'user_id' => $request->user()->id,
+            'environment_id' => $validated['environment_id'],
             'mode' => $validated['mode'],
             'locomotion' => $validated['locomotion'],
             'difficulty' => $validated['difficulty'],

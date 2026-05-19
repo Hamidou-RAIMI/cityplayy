@@ -44,7 +44,7 @@ function generateNewLink() {
       <!-- En-tête -->
       <header class="flex justify-between items-center mb-10 pb-6 border-b border-white/5">
         <div>
-          <h1 class="text-3xl font-black tracking-tight uppercase">Mairie de {{ city }}</h1>
+          <h1 class="text-3xl font-black tracking-tight uppercase">{{ city }}</h1>
           <p class="text-xs text-neutral-500 font-mono tracking-widest mt-1">Plateforme de gestion CityPlay</p>
         </div>
         <button @click="logout" class="bg-red-500/10 text-red-500 border border-red-500/20 px-5 py-2 rounded-2xl text-xs font-bold hover:bg-red-500 hover:text-white transition cursor-pointer">

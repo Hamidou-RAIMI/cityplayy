@@ -1,6 +1,12 @@
 <script setup>
 import MairieLayout from '@/Layouts/MairieLayout.vue';
-import { Link } from '@inertiajs/vue3';
+import { Link, router } from '@inertiajs/vue3';
+
+function deleteEnigma(id) {
+  if (confirm('Êtes-vous sûr de vouloir supprimer cette énigme ?')) {
+    router.delete(route('mairie.enigmas.destroy', id));
+  }
+}
 
 const props = defineProps(['enigmas', 'locations']);
 
@@ -72,6 +78,22 @@ function getDifficultyLabel(difficulty) {
                   • {{ hint }}
                 </li>
               </ul>
+            </div>
+
+            <!-- Actions d'édition et de suppression -->
+            <div class="flex items-center gap-3 mt-4">
+              <Link
+                :href="route('mairie.enigmas.edit', enigma.id)"
+                class="rounded-full bg-cyan-600/20 px-4 py-2 text-xs font-semibold text-cyan-400 hover:bg-cyan-600/30 transition"
+              >
+                ✏️ Modifier
+              </Link>
+              <button
+                @click="deleteEnigma(enigma.id)"
+                class="rounded-full bg-red-600/20 px-4 py-2 text-xs font-semibold text-red-400 hover:bg-red-600/30 transition"
+              >
+                🗑️ Supprimer
+              </button>
             </div>
           </div>
         </div>

@@ -34,9 +34,21 @@
         </div>
 
         <div>
-          <label class="text-xs font-bold uppercase tracking-wider text-neutral-400 px-1">Description Historique / Culturelle</label>
-          <textarea v-model="form.description" rows="4" class="w-full bg-slate-950 border border-neutral-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-cyan-500/50 transition resize-none" placeholder="Texte qui s'affichera lorsque le joueur validera sa position GPS..." required></textarea>
+          <label class="text-xs font-bold uppercase tracking-wider text-neutral-400 px-1">Photo du Lieu (Optionnelle)</label>
+          <input type="file" @change="handleFileChange" accept="image/*" class="w-full bg-slate-950 border border-neutral-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-cyan-500/50 transition file:mr-4 file:py-1.5 file:px-3.5 file:rounded-full file:border-0 file:text-xs file:font-bold file:bg-cyan-500/10 file:text-cyan-400 hover:file:bg-cyan-500/20" />
+          <p v-if="form.errors.image" class="text-xs text-red-400 mt-1">{{ form.errors.image }}</p>
+        </div>
+
+        <div>
+          <label class="text-xs font-bold uppercase tracking-wider text-neutral-400 px-1">Description Courte / Indication</label>
+          <textarea v-model="form.description" rows="2" class="w-full bg-slate-950 border border-neutral-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-cyan-500/50 transition resize-none" placeholder="Description rapide du lieu..." required></textarea>
           <p v-if="form.errors.description" class="text-xs text-red-400 mt-1">{{ form.errors.description }}</p>
+        </div>
+
+        <div>
+          <label class="text-xs font-bold uppercase tracking-wider text-neutral-400 px-1">Histoire / Anecdotes du Lieu</label>
+          <textarea v-model="form.history" rows="4" class="w-full bg-slate-950 border border-neutral-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-cyan-500/50 transition resize-none" placeholder="Histoire complète ou secrets culturels de ce lieu..." required></textarea>
+          <p v-if="form.errors.history" class="text-xs text-red-400 mt-1">{{ form.errors.history }}</p>
         </div>
 
         <button type="submit" :disabled="form.processing" class="w-full bg-white text-slate-950 font-bold py-4 rounded-xl text-sm transition active:scale-[0.98] disabled:opacity-50 shadow-lg">
@@ -49,7 +61,6 @@
 </template>
 
 <script setup>
-useForm
 import { useForm } from '@inertiajs/vue3';
 
 const form = useForm({
@@ -58,7 +69,13 @@ const form = useForm({
   latitude: '',
   longitude: '',
   description: '',
+  history: '',
+  image: null,
 });
+
+function handleFileChange(event) {
+  form.image = event.target.files[0];
+}
 
 function submit() {
   form.post(route('mairie.locations.store'));
