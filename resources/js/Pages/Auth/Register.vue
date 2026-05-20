@@ -42,7 +42,8 @@ function submit() {
           placeholder="Votre nom"
         />
       </div>
-
+      
+      
       <div>
         <InputLabel value="Email" />
         <TextInput
