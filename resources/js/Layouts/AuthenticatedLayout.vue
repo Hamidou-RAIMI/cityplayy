@@ -194,5 +194,6 @@ const showingNavigationDropdown = ref(false);
                 <slot />
             </main>
         </div>
+        <ToastContainer />
     </div>
 </template>

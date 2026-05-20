@@ -133,8 +133,12 @@ function closeLogoutConfirm() {
       :show="showLogoutConfirm"
       title="Déconnexion"
       message="Êtes-vous sûr de vouloir vous déconnecter ?"
+      confirm-text="Déconnexion"
+      cancel-text="Annuler"
+      :is-dangerous="false"
       @confirm="confirmLogout"
-      @cancel="closeLogoutConfirm"
+      @close="closeLogoutConfirm"
     />
+    <ToastContainer />
   </div>
 </template>

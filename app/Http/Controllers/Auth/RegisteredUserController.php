@@ -49,6 +49,7 @@ class RegisteredUserController extends Controller
 
         // Auth::login($user);
 
-        return redirect(route('login', absolute: false));
+        return redirect(route('login', absolute: false))
+            ->with('success', 'Inscription réussie ! Vous pouvez maintenant vous connecter.');
     }
 }

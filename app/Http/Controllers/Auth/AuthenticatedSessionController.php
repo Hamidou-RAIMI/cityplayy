@@ -42,7 +42,8 @@ class AuthenticatedSessionController extends Controller
             default => 'player.home',
         };
 
-        return redirect()->intended(route($redirectRoute, absolute: false));
+        return redirect()->intended(route($redirectRoute, absolute: false))
+            ->with('success', 'Connexion réussie ! Bienvenue ' . $user->name . ' !');
     }
 
     /**
@@ -56,6 +57,6 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerateToken();
 
-        return redirect('/');
+        return redirect('/')->with('success', 'Vous avez été déconnecté avec succès !');
     }
 }

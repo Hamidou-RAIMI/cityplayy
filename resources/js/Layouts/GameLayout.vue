@@ -86,5 +86,16 @@ function logout() {
         <slot />
       </div>
     </main>
+    <ToastContainer />
+    <ConfirmDialog
+      :show="showLogoutConfirm"
+      title="Déconnexion"
+      message="Êtes-vous sûr de vouloir vous déconnecter ?"
+      confirm-text="Déconnexion"
+      cancel-text="Annuler"
+      :is-dangerous="false"
+      @confirm="confirmLogout"
+      @close="closeLogoutConfirm"
+    />
   </div>
 </template>

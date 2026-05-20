@@ -40,10 +40,10 @@ function closeLogoutConfirm() {
 
     <!-- Filigrane logo en arrière-plan -->
     <div class="fixed inset-0 flex items-center justify-center pointer-events-none overflow-hidden select-none z-0">
-  <img 
-    src="/images/logo.png" 
-    alt="" 
-    class="w-[150vw] sm:w-[50vw] max-w-none h-auto object-contain opacity-100" 
+  <img
+    src="/images/logo.png"
+    alt=""
+    class="w-[150vw] sm:w-[50vw] max-w-none h-auto object-contain opacity-100"
   />
 </div>
 
@@ -133,7 +133,7 @@ function closeLogoutConfirm() {
           </Link>
           <div class="h-px bg-white/30 my-2" />
           <button
-            @click="logout(); showMoreMenu = false;"
+            @click="openLogoutConfirm(); showMoreMenu = false;"
             class="w-full flex items-center gap-3 rounded-2xl p-3 text-red-600 hover:bg-red-500/10 hover:shadow-inner transition-all duration-300 font-bold"
           >
             <span class="text-xl bg-white/50 p-2 rounded-xl border border-white/40 shadow-sm">🚪</span>
@@ -143,5 +143,15 @@ function closeLogoutConfirm() {
       </div>
     </nav>
     <ToastContainer />
+    <ConfirmDialog
+      :show="showLogoutConfirm"
+      title="Déconnexion"
+      message="Êtes-vous sûr de vouloir vous déconnecter ?"
+      confirm-text="Déconnexion"
+      cancel-text="Annuler"
+      :is-dangerous="false"
+      @confirm="confirmLogout"
+      @close="closeLogoutConfirm"
+    />
   </div>
 </template>

@@ -1,8 +1,10 @@
 <script setup>
 import { ref } from 'vue';
-import { Link, router } from '@inertiajs/vue3';
+import { Link, router, usePage } from '@inertiajs/vue3';
 import { Head } from '@inertiajs/vue3';
+import InputError from '@/Components/InputError.vue';
 
+const page = usePage();
 const form = ref({
   name: '',
   email: '',
@@ -17,6 +19,9 @@ function submit() {
     onFinish: () => {
       processing.value = false;
     },
+    onError: (errors) => {
+      console.error(errors);
+    }
   });
 }
 </script>
@@ -44,9 +49,15 @@ function submit() {
               type="text"
               required
               autofocus
-              class="mt-1 w-full rounded-xl border border-neutral-700 bg-slate-950/70 px-4 py-3 text-white placeholder-neutral-600 focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
+              :class="[
+                'mt-1 w-full rounded-xl border px-4 py-3 text-white placeholder-neutral-600 focus:outline-none focus:ring-2 transition',
+                page.props.errors.name
+                  ? 'border-red-500 bg-red-500/10 focus:border-red-400 focus:ring-red-500/20'
+                  : 'border-neutral-700 bg-slate-950/70 focus:border-cyan-500 focus:ring-cyan-500/20'
+              ]"
               placeholder="Votre nom"
             />
+            <InputError :message="page.props.errors.name" class="mt-2" />
           </div>
 
           <div>
@@ -55,9 +66,15 @@ function submit() {
               v-model="form.email"
               type="email"
               required
-              class="mt-1 w-full rounded-xl border border-neutral-700 bg-slate-950/70 px-4 py-3 text-white placeholder-neutral-600 focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
+              :class="[
+                'mt-1 w-full rounded-xl border px-4 py-3 text-white placeholder-neutral-600 focus:outline-none focus:ring-2 transition',
+                page.props.errors.email
+                  ? 'border-red-500 bg-red-500/10 focus:border-red-400 focus:ring-red-500/20'
+                  : 'border-neutral-700 bg-slate-950/70 focus:border-cyan-500 focus:ring-cyan-500/20'
+              ]"
               placeholder="votre@email.com"
             />
+            <InputError :message="page.props.errors.email" class="mt-2" />
           </div>
 
           <div>
@@ -66,9 +83,15 @@ function submit() {
               v-model="form.password"
               type="password"
               required
-              class="mt-1 w-full rounded-xl border border-neutral-700 bg-slate-950/70 px-4 py-3 text-white placeholder-neutral-600 focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
+              :class="[
+                'mt-1 w-full rounded-xl border px-4 py-3 text-white placeholder-neutral-600 focus:outline-none focus:ring-2 transition',
+                page.props.errors.password
+                  ? 'border-red-500 bg-red-500/10 focus:border-red-400 focus:ring-red-500/20'
+                  : 'border-neutral-700 bg-slate-950/70 focus:border-cyan-500 focus:ring-cyan-500/20'
+              ]"
               placeholder="••••••••"
             />
+            <InputError :message="page.props.errors.password" class="mt-2" />
           </div>
 
           <div>
@@ -77,7 +100,12 @@ function submit() {
               v-model="form.password_confirmation"
               type="password"
               required
-              class="mt-1 w-full rounded-xl border border-neutral-700 bg-slate-950/70 px-4 py-3 text-white placeholder-neutral-600 focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
+              :class="[
+                'mt-1 w-full rounded-xl border px-4 py-3 text-white placeholder-neutral-600 focus:outline-none focus:ring-2 transition',
+                page.props.errors.password
+                  ? 'border-red-500 bg-red-500/10 focus:border-red-400 focus:ring-red-500/20'
+                  : 'border-neutral-700 bg-slate-950/70 focus:border-cyan-500 focus:ring-cyan-500/20'
+              ]"
               placeholder="••••••••"
             />
           </div>

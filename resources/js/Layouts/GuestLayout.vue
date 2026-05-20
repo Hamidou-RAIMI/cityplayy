@@ -18,5 +18,6 @@ import { Link } from '@inertiajs/vue3';
         >
             <slot />
         </div>
+        <ToastContainer />
     </div>
 </template>
