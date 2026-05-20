@@ -12,7 +12,7 @@ const props = defineProps(['environments']);
           <div class="h-10 w-10 rounded-full bg-cyan-600 flex items-center justify-center">
             <span class="text-lg font-bold text-white">CP</span>
           </div>
-          <span class="text-xl font-semibold">CityPlayy</span>
+          <span class="text-xl font-semibold">CityPlay</span>
         </Link>
         <div class="flex items-center gap-3">
           <Link :href="route('login')" class="text-neutral-400 hover:text-white transition">

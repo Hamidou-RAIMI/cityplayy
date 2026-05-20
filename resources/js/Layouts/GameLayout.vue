@@ -21,7 +21,7 @@ function logout() {
               <div class="h-8 w-8 rounded-full bg-cyan-600 flex items-center justify-center">
                 <span class="text-sm font-bold">CP</span>
               </div>
-              <span class="text-lg font-semibold text-white">CityPlayy</span>
+              <span class="text-lg font-semibold text-white">CityPlay</span>
             </Link>
           </div>
 
