@@ -151,6 +151,15 @@ class AdminDashboardController extends Controller
 
     public function destroy(User $mairie)
     {
+        $mairie->load('environments.locations.enigmas');
+        
+        foreach ($mairie->environments as $environment) {
+            foreach ($environment->locations as $location) {
+                $location->enigmas()->delete();
+            }
+            $environment->locations()->delete();
+        }
+        $mairie->environments()->delete();
         $mairie->delete();
         return redirect()->route('admin.dashboard')
             ->with('success', 'Mairie supprimée avec succès.');

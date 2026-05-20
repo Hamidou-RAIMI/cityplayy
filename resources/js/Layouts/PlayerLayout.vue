@@ -1,8 +1,11 @@
 <script setup>
 import { ref, computed } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
+import ToastContainer from '@/Components/ToastContainer.vue';
+import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 
 const currentPath = computed(() => route().current());
+const showLogoutConfirm = ref(false);
 
 const navItems = [
   { name: 'Accueil', icon: '🏠', route: 'player.home', active: ['player.home'] },
@@ -14,8 +17,18 @@ const navItems = [
 
 const showMoreMenu = ref(false);
 
-function logout() {
+function openLogoutConfirm() {
+  showMoreMenu.value = false;
+  showLogoutConfirm.value = true;
+}
+
+function confirmLogout() {
   router.post(route('logout'));
+  showLogoutConfirm.value = false;
+}
+
+function closeLogoutConfirm() {
+  showLogoutConfirm.value = false;
 }
 </script>
 
@@ -129,5 +142,6 @@ function logout() {
         </div>
       </div>
     </nav>
+    <ToastContainer />
   </div>
 </template>

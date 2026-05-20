@@ -1,14 +1,31 @@
 <script setup>
+import { ref } from 'vue';
 import { router } from '@inertiajs/vue3';
 import { Link } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
+import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 
 const props = defineProps(['mairies', 'stats']);
 
-function deleteMairie(mairie) {
-  if (confirm('Êtes-vous sûr de vouloir supprimer cette mairie ?')) {
-    router.delete(route('admin.mairies.destroy', mairie));
+const showConfirmDialog = ref(false);
+const mairieToDelete = ref(null);
+
+function openDeleteConfirm(mairie) {
+  mairieToDelete.value = mairie;
+  showConfirmDialog.value = true;
+}
+
+function confirmDelete() {
+  if (mairieToDelete.value) {
+    router.delete(route('admin.mairies.destroy', mairieToDelete.value));
+    showConfirmDialog.value = false;
+    mairieToDelete.value = null;
   }
+}
+
+function closeConfirmDialog() {
+  showConfirmDialog.value = false;
+  mairieToDelete.value = null;
 }
 </script>
 
@@ -66,7 +83,7 @@ function deleteMairie(mairie) {
                 Éditer
               </Link>
               <button
-                @click="deleteMairie(mairie)"
+                @click="openDeleteConfirm(mairie)"
                 class="text-red-400 hover:text-red-300 text-sm whitespace-nowrap"
               >
                 Supprimer
@@ -79,5 +96,16 @@ function deleteMairie(mairie) {
         </div>
       </section>
     </div>
+
+    <ConfirmDialog
+      :show="showConfirmDialog"
+      title="Supprimer la mairie"
+      message="Êtes-vous sûr de vouloir supprimer cette mairie et tous ses environnements ? Cette action est irréversible."
+      confirm-text="Supprimer"
+      cancel-text="Annuler"
+      :is-dangerous="true"
+      @confirm="confirmDelete"
+      @close="closeConfirmDialog"
+    />
   </AdminLayout>
 </template>

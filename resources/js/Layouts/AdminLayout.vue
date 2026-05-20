@@ -1,9 +1,12 @@
 <script setup>
 import { ref, computed } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
+import ToastContainer from '@/Components/ToastContainer.vue';
+import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 
 const sidebarOpen = ref(false);
 const currentPath = computed(() => route().current());
+const showLogoutConfirm = ref(false);
 
 const navItems = [
   { name: 'Dashboard', icon: '📊', route: 'admin.dashboard', active: ['admin.dashboard'] },
@@ -17,8 +20,17 @@ const navItems = [
   { name: 'Configuration', icon: '⚙️', route: 'admin.settings', active: ['admin.settings'] },
 ];
 
-function logout() {
+function openLogoutConfirm() {
+  showLogoutConfirm.value = true;
+}
+
+function confirmLogout() {
   router.post(route('logout'));
+  showLogoutConfirm.value = false;
+}
+
+function closeLogoutConfirm() {
+  showLogoutConfirm.value = false;
 }
 </script>
 
@@ -88,7 +100,7 @@ function logout() {
       <!-- Logout -->
       <div class="border-t border-neutral-800 p-4">
         <button
-          @click="logout"
+          @click="openLogoutConfirm"
           class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-red-400 hover:bg-red-500/10 transition"
         >
           <span class="text-lg">🚪</span>
@@ -115,5 +127,14 @@ function logout() {
         <slot />
       </main>
     </div>
+
+    <!-- Confirm Dialog for Logout -->
+    <ConfirmDialog
+      :show="showLogoutConfirm"
+      title="Déconnexion"
+      message="Êtes-vous sûr de vouloir vous déconnecter ?"
+      @confirm="confirmLogout"
+      @cancel="closeLogoutConfirm"
+    />
   </div>
 </template>
