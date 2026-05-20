@@ -1,6 +1,7 @@
 <script setup>
 import { ref } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
+import ToastContainer from '@/Components/ToastContainer.vue';
 
 const showingMenu = ref(false);
 
@@ -86,5 +87,6 @@ function logout() {
         <slot />
       </div>
     </main>
+    <ToastContainer />
   </div>
 </template>

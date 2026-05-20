@@ -65,6 +65,7 @@ Route::middleware(['auth', 'check.role:joueur'])->group(function () {
 // -------------------------------------------------------------
 Route::middleware(['auth', 'check.role:super_admin'])->group(function () {
     Route::get('/admin/dashboard', [AdminDashboardController::class, 'index'])->name('admin.dashboard');
+    Route::get('/admin/mairies', [AdminDashboardController::class, 'mairies'])->name('admin.mairies.index');
     Route::get('/admin/mairies/create', [AdminDashboardController::class, 'create'])->name('admin.mairies.create');
     Route::post('/admin/mairies', [AdminDashboardController::class, 'store'])->name('admin.mairies.store');
     Route::get('/admin/mairies/{mairie}/edit', [AdminDashboardController::class, 'edit'])->name('admin.mairies.edit');
@@ -102,7 +103,9 @@ Route::middleware(['auth', 'check.role:mairie'])->group(function () {
         Route::get('/mairie/parametres', [MairieController::class, 'settings'])->name('mairie.settings');
 
         Route::get('/mairie/locations/create', [LocationController::class, 'create'])->name('mairie.locations.create');
+        Route::get('/mairie/locations/{id}/edit', [LocationController::class, 'edit'])->name('mairie.locations.edit');
         Route::post('/mairie/locations', [LocationController::class, 'store'])->name('mairie.locations.store');
+        Route::put('/mairie/locations/{id}', [LocationController::class, 'update'])->name('mairie.locations.update');
         Route::delete('/mairie/locations/{id}', [LocationController::class, 'destroy'])->name('mairie.locations.destroy');
         Route::get('/mairie/enigmas/create', [LocationController::class, 'createEnigma'])->name('mairie.enigmas.create');
         Route::post('/mairie/enigmas', [LocationController::class, 'storeEnigma'])->name('mairie.enigmas.store');

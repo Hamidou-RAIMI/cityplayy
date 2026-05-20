@@ -2,6 +2,7 @@
 import { ref } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
 import MairieLayout from '@/Layouts/MairieLayout.vue';
+import { Link2, Clipboard, Check } from 'lucide-vue-next';
 
 const props = defineProps({
   city: String,
@@ -40,20 +41,20 @@ function generateNewLink() {
 <template>
   <MairieLayout>
     <div class="min-h-screen bg-gradient-to-b from-blue-200 via-white to-blue-200 text-slate-800 p-6 font-sans rounded-3xl">
-      
+
       <!-- En-tête -->
       <header class="flex justify-between items-center mb-10 pb-6 border-b border-white/40">
         <div>
           <h1 class="text-3xl font-black tracking-tight uppercase text-slate-800">{{ city }}</h1>
           <p class="text-xs text-slate-500 font-mono tracking-widest mt-1">Plateforme de gestion CityPlay</p>
         </div>
-        <button @click="logout" class="bg-red-500/10 text-red-500 border border-red-500/20 px-5 py-2 rounded-2xl text-xs font-bold hover:bg-red-500 hover:text-white transition cursor-pointer">
+        <!-- <button @click="logout" class="bg-red-500/10 text-red-500 border border-red-500/20 px-5 py-2 rounded-2xl text-xs font-bold hover:bg-red-500 hover:text-white transition cursor-pointer">
           Déconnexion
-        </button>
+        </button> -->
       </header>
 
       <div class="max-w-6xl mx-auto space-y-6">
-        
+
         <!-- Cartes de statistiques -->
         <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
           <div class="bg-white/40 border border-white/50 p-6 rounded-[2rem] relative overflow-hidden shadow-[12px_12px_24px_rgba(163,177,198,0.25),-12px_-12px_24px_#ffffff] backdrop-blur-md">
@@ -87,12 +88,13 @@ function generateNewLink() {
             <h3 class="text-sm font-bold uppercase tracking-widest text-slate-500">Liens de partage générés</h3>
             <p class="text-xs text-slate-400 mt-1">Suivez les invitations actives envoyées à vos citoyens et challengers.</p>
           </div>
-          
-          <button 
-            @click="generateNewLink" 
-            class="bg-cyan-500 text-slate-950 font-bold text-xs px-5 py-3 rounded-2xl hover:bg-cyan-400 transition shadow-lg shadow-cyan-500/10 cursor-pointer text-center"
+
+          <button
+            @click="generateNewLink"
+            class="bg-cyan-500 text-slate-950 font-bold text-xs px-5 py-3 rounded-2xl hover:bg-cyan-400 transition shadow-lg shadow-cyan-500/10 cursor-pointer text-center flex items-center gap-2 justify-center"
           >
-            🔗 Générer un nouveau lien
+            <Link2 class="h-4 w-4" />
+            Générer un nouveau lien
           </button>
         </div>
 
@@ -122,12 +124,15 @@ function generateNewLink() {
                   <span class="text-lg font-black text-slate-700">{{ invite.uses_count }}</span>
                 </div>
 
-                <button 
+                <button
                   @click="copyToClipboard(invite.url, invite.id)"
                   :class="copiedId === invite.id ? 'bg-emerald-500 text-white border-emerald-500 shadow-sm' : 'bg-white/40 hover:bg-white/60 text-slate-600 border-white/50 shadow-sm'"
                   class="rounded-xl border px-4 py-2 text-xs font-bold transition duration-200 min-w-[100px] text-center cursor-pointer"
                 >
-                  {{ copiedId === invite.id ? '✓ Copié !' : '📋 Copier' }}
+                  <span class="flex items-center gap-1.5">
+                    <component :is="copiedId === invite.id ? Check : Clipboard" class="h-3.5 w-3.5" />
+                    {{ copiedId === invite.id ? 'Copié !' : 'Copier' }}
+                  </span>
                 </button>
               </div>
             </div>
@@ -174,7 +179,7 @@ function generateNewLink() {
         <!-- Section Environnements -->
         <div class="bg-white/40 border border-white/50 shadow-[12px_12px_24px_rgba(163,177,198,0.25),-12px_-12px_24px_#ffffff] backdrop-blur-md rounded-[2.5rem] p-8">
           <h3 class="text-sm font-bold uppercase tracking-widest text-slate-500 mb-6 px-2">Vos environnements ({{ environments?.length ?? 0 }})</h3>
-          
+
           <div v-if="environments && environments.length > 0" class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             <div v-for="env in environments" :key="env.id" class="rounded-xl border border-white/40 shadow-[inset_1px_1px_4px_rgba(163,177,198,0.1),-1px_-1px_4px_#ffffff] bg-white/20 p-4">
               <h3 class="font-bold text-slate-800">{{ env.name }}</h3>
@@ -186,7 +191,7 @@ function generateNewLink() {
               </p>
             </div>
           </div>
-          
+
           <p v-else class="text-slate-500 text-center py-6 font-bold">Aucun environnement pour le moment.</p>
         </div>
 

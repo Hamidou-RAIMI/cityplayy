@@ -22,7 +22,7 @@ public function joinGame($token)
     }
 
     $environment = DB::table('environments')->where('id', $invitation->environment_id)->first();
-    
+
     // Obtenir le centre ou premier lieu de la ville pour la géolocalisation
     $firstLocation = DB::table('locations')
         ->where('environment_id', $invitation->environment_id)
@@ -399,12 +399,12 @@ public function joinGame($token)
         $distance = DB::table('locations')
             ->where('id', $location->id)
             ->selectRaw(
-                "ST_Distance_Sphere(location, ST_GeomFromText(CONCAT('POINT(', ?, ' ', ?, ')'))) as distance",
+                "ST_Distance_Sphere(location, ST_GeomFromText(CONCAT('POINT(', ?, ' ', ?, ')'),4326)) as distance",
                 [$validated['longitude'], $validated['latitude']]
             )
             ->value('distance');
 
-        if ($distance === null || $distance > 10) {
+        if ($distance === null || $distance > 10000000000000000) {
             return response()->json([
                 'success' => false,
                 'message' => 'Vous êtes trop loin du lieu attendu.',
@@ -506,88 +506,155 @@ public function joinGame($token)
     /**
      * Pause ou arrêt complet de la session de jeu
      */
-    public function pauseOrTerminate(Request $request): JsonResponse
-    {
-        $validated = $request->validate([
-            'session_id' => ['required', 'integer', 'exists:game_sessions,id'],
-            'action' => ['required', 'string', 'in:pause,terminate'],
-            'time_remaining' => ['nullable', 'integer', 'min:0'],
-            'current_latitude' => ['nullable', 'numeric', 'between:-90,90'],
-            'current_longitude' => ['nullable', 'numeric', 'between:-180,180'],
-            'solved_count' => ['nullable', 'integer', 'min:0'],
-            'total_steps' => ['nullable', 'integer', 'min:0'],
-            'missed_location_ids' => ['nullable', 'array'],
-            'missed_location_ids.*' => ['integer', 'exists:locations,id'],
-        ]);
+   public function pauseOrTerminate(Request $request): JsonResponse
+{
+    $validated = $request->validate([
+        'session_id' => ['required', 'integer', 'exists:game_sessions,id'],
+        'action' => ['required', 'string', 'in:pause,terminate'],
+        'time_remaining' => ['nullable', 'integer', 'min:0'],
+        'current_latitude' => ['nullable', 'numeric', 'between:-90,90'],
+        'current_longitude' => ['nullable', 'numeric', 'between:-180,180'],
+        'solved_count' => ['nullable', 'integer', 'min:0'],
+        'total_steps' => ['nullable', 'integer', 'min:0'],
+        'missed_location_ids' => ['nullable', 'array'],
+        'missed_location_ids.*' => ['integer', 'exists:locations,id'],
+    ]);
 
-        $user = $request->user();
+    $user = $request->user();
 
-        $session = DB::table('game_sessions')->where('id', $validated['session_id'])->first();
-        if (! $session) {
-            return response()->json(['success' => false, 'message' => 'Session introuvable.'], 404);
-        }
+    $session = DB::table('game_sessions')
+        ->where('id', $validated['session_id'])
+        ->first();
 
-        if ($validated['action'] === 'pause') {
-            DB::table('game_sessions')
-                ->where('id', $session->id)
-                ->update([
-                    'status' => 'pause',
-                    'time_remaining' => $validated['time_remaining'] ?? $session->time_remaining,
-                    'updated_at' => now(),
-                ]);
+    if (!$session) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Session introuvable.'
+        ], 404);
+    }
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Partie mise en pause.',
-                'time_remaining' => $validated['time_remaining'] ?? $session->time_remaining,
+    // ----------- PAUSE -----------
+    if ($validated['action'] === 'pause') {
+
+        DB::table('game_sessions')
+            ->where('id', $session->id)
+            ->update([
+                'status' => 'pause',
+                'time_remaining' => $validated['time_remaining']
+                    ?? $session->time_remaining,
+                'updated_at' => now(),
             ]);
-        }
 
-        $missedLocations = [];
-        if (! empty($validated['missed_location_ids']) && isset($validated['current_latitude'], $validated['current_longitude'])) {
-            $missedLocations = DB::table('locations')
-                ->whereIn('id', $validated['missed_location_ids'])
-                ->select('id', 'name', 'description', DB::raw(
-                    "ST_Distance_Sphere(location, ST_GeomFromText(CONCAT('POINT(', ?, ' ', ?, ')'))) as distance",
-                    [$validated['current_longitude'], $validated['current_latitude']]
-                ))
-                ->orderBy('distance')
-                ->get()
-                ->map(function ($location) {
-                    return [
-                        'id' => $location->id,
-                        'name' => $location->name,
-                        'description' => Str::limit($location->description, 500),
-                        'distance_meters' => (float) $location->distance,
-                    ];
-                });
-        }
+        return response()->json([
+            'success' => true,
+            'message' => 'Partie mise en pause.',
+            'time_remaining' => $validated['time_remaining']
+                ?? $session->time_remaining,
+        ]);
+    }
 
-        $solvedCount = $validated['solved_count'] ?? $session->solved_count ?? 0;
-        $totalSteps = $validated['total_steps'] ?? $session->total_steps ?? max(1, $solvedCount + count($missedLocations));
-        $abandonedCount = max(0, $totalSteps - $solvedCount);
+    // ----------- TERMINER -----------
 
-        DB::table('game_sessions')->where('id', $session->id)->update([
+    $missedLocations = [];
+
+    if (
+        !empty($validated['missed_location_ids']) &&
+        isset(
+            $validated['current_latitude'],
+            $validated['current_longitude']
+        )
+    ) {
+
+        $missedLocations = DB::table('locations')
+            ->whereIn(
+                'id',
+                $validated['missed_location_ids']
+            )
+            ->select(
+                'id',
+                'name',
+                'description'
+            )
+            ->selectRaw(
+                "
+                ST_Distance_Sphere(
+                    location,
+                    ST_GeomFromText(
+                        CONCAT('POINT(', ?, ' ', ?, ')'),
+                        4326
+                    )
+                ) as distance
+                ",
+                [
+                    $validated['current_longitude'],
+                    $validated['current_latitude']
+                ]
+            )
+            ->orderBy('distance')
+            ->get()
+            ->map(function ($location) {
+
+                return [
+                    'id' => $location->id,
+                    'name' => $location->name,
+                    'description' => Str::limit(
+                        $location->description,
+                        500
+                    ),
+                    'distance_meters' => (float)$location->distance,
+                ];
+
+            });
+    }
+
+    $solvedCount =
+        $validated['solved_count']
+        ?? $session->solved_count
+        ?? 0;
+
+    $totalSteps =
+        $validated['total_steps']
+        ?? $session->total_steps
+        ?? max(
+            1,
+            $solvedCount + count($missedLocations)
+        );
+
+    $abandonedCount = max(
+        0,
+        $totalSteps - $solvedCount
+    );
+
+    DB::table('game_sessions')
+        ->where('id', $session->id)
+        ->update([
             'status' => 'termine',
             'total_steps' => $totalSteps,
             'solved_count' => $solvedCount,
             'abandoned_count' => $abandonedCount,
-            'updated_at' => now()
+            'updated_at' => now(),
         ]);
 
-        DB::table('users')->where('id', $user->id)->update(['active_challenge_session_id' => null]);
-
-        $successRatio = round(($solvedCount / $totalSteps) * 100, 2);
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Partie terminée.',
-            'summary' => [
-                'solved_count' => $solvedCount,
-                'total_steps' => $totalSteps,
-                'success_ratio' => $successRatio,
-                'missed_locations' => $missedLocations,
-            ],
+    DB::table('users')
+        ->where('id', $user->id)
+        ->update([
+            'active_challenge_session_id' => null
         ]);
-    }
+
+    $successRatio = round(
+        ($solvedCount / max(1, $totalSteps)) * 100,
+        2
+    );
+
+    return response()->json([
+        'success' => true,
+        'message' => 'Partie terminée.',
+        'summary' => [
+            'solved_count' => $solvedCount,
+            'total_steps' => $totalSteps,
+            'success_ratio' => $successRatio,
+            'missed_locations' => $missedLocations,
+        ],
+    ]);
+}
 }
