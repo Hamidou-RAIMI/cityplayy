@@ -647,15 +647,12 @@ function unlockHint(index) {
             <h2 class="text-sm font-black text-slate-855 uppercase tracking-wider">Comment jouer ?</h2>
             <ul class="space-y-3 text-xs text-slate-500 font-bold">
               <li class="flex items-start gap-2.5">
-                <span class="text-cyan-500">📍</span>
                 <span>Présence requise : Vous devez vous situer dans la ville de la mairie d'invitation.</span>
               </li>
               <li class="flex items-start gap-2.5">
-                <span class="text-cyan-500">🧠</span>
                 <span>Choix du parcours : Configurez votre difficulté, mode de déplacement et temps disponible.</span>
               </li>
               <li class="flex items-start gap-2.5">
-                <span class="text-cyan-500">🏁</span>
                 <span>Résolution d'énigmes : Déplacez-vous sur les lieux indiqués et validez votre position par GPS.</span>
               </li>
             </ul>
@@ -669,7 +666,7 @@ function unlockHint(index) {
               class="w-full rounded-2xl bg-gradient-to-br from-cyan-400 to-blue-500 px-6 py-5 text-base font-extrabold text-white shadow-[2px_2px_8px_rgba(163,177,198,0.35)] hover:from-cyan-300 hover:to-blue-400 transition duration-300 ease-out active:scale-95 disabled:opacity-50"
             >
               <span v-if="isCheckingGPS">Vérification de votre présence...</span>
-              <span v-else>Commencer l'aventure 🚀</span>
+              <span v-else>Commencer l'aventure </span>
             </button>
             <p class="text-[11px] text-slate-400 font-bold">{{ actionHint }}</p>
           </div>
@@ -944,7 +941,7 @@ function unlockHint(index) {
               <div class="grid grid-cols-3 gap-2">
                 <button
                   type="button"
-                  v-for="l in [{val: 'pieds', label: '🚶‍♂️ Pieds'}, {val: 'velo', label: '🚲 Vélo'}, {val: 'voiture', label: '🚗 Voiture'}]"
+                  v-for="l in [{val: 'pieds', label: ' Pieds'}, {val: 'velo', label: ' Vélo'}, {val: 'voiture', label: ' Voiture'}]"
                   :key="l.val"
                   @click="configForm.locomotion = l.val"
                   :class="configForm.locomotion === l.val ? 'bg-gradient-to-br from-cyan-400 to-blue-500 text-white font-bold' : 'bg-white/40 text-slate-500 border border-white/50'"
@@ -985,7 +982,7 @@ function unlockHint(index) {
                 type="submit"
                 class="flex-1 py-4 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-500 text-xs font-extrabold uppercase tracking-wider text-white shadow-md hover:from-cyan-300 hover:to-blue-400 transition active:scale-95"
               >
-                Lancer la partie 🚀
+                Lancer la partie 
               </button>
             </div>
           </form>
@@ -997,7 +994,7 @@ function unlockHint(index) {
         <div class="w-full max-w-sm rounded-[2.5rem] border border-white/50 bg-[#e8ecf1]/90 backdrop-blur-md p-6 shadow-[0_25px_70px_rgba(163,177,198,0.35)] space-y-6 animate-in fade-in zoom-in-95 duration-200 text-center text-slate-700">
           <div class="space-y-2">
             <span class="inline-flex items-center justify-center h-16 w-16 rounded-2xl bg-red-100 border border-red-200 text-red-500 text-3xl mb-2 shadow-sm">
-              ⚠️
+              
             </span>
             <h3 class="text-xl font-black tracking-tight text-slate-800">Abandonner la Partie ?</h3>
             <p class="text-xs text-slate-500 font-bold leading-relaxed px-2">
@@ -1051,7 +1048,7 @@ function unlockHint(index) {
 
             <!-- Description / Solution -->
             <div class="rounded-2xl border border-white/50 bg-white/20 p-4 space-y-2 shadow-sm">
-              <h4 class="text-xs font-black uppercase tracking-wider text-red-600 font-bold">Solution de l'énigme</h4>
+              <h4 class="text-xs font-black uppercase tracking-wider text-red-600 font-bold">Enigme</h4>
               <p class="text-sm text-slate-600 leading-relaxed font-medium">{{ abandonEnigmaData.description }}</p>
             </div>
 

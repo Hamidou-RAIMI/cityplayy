@@ -105,8 +105,8 @@ function logout() {
               <span class="text-[9px] font-black uppercase tracking-wider text-slate-500 bg-white/55 px-3 py-1.5 rounded-xl border border-white/50 shadow-sm">{{ quest.type }}</span>
             </div>
             <div class="flex gap-3">
-              <button @click="startQuest(quest.city_id)" class="flex-1 py-3 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-500 text-xs font-black uppercase tracking-wider text-white shadow-md transition active:scale-95">Lancer 🚀</button>
-              <button @click="viewDetails(quest.id)" class="flex-1 py-3 rounded-xl bg-white/50 border border-white/55 text-xs font-black uppercase tracking-wider text-slate-600 shadow-sm transition active:scale-95">Voir 👁️</button>
+              <button @click="startQuest(quest.city_id)" class="flex-1 py-3 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-500 text-xs font-black uppercase tracking-wider text-white shadow-md transition active:scale-95">Lancer </button>
+              <button @click="viewDetails(quest.id)" class="flex-1 py-3 rounded-xl bg-white/50 border border-white/55 text-xs font-black uppercase tracking-wider text-slate-600 shadow-sm transition active:scale-95">Voir </button>
             </div>
           </div>
         </div>
