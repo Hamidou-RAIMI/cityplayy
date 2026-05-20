@@ -36,6 +36,14 @@ class AdminDashboardController extends Controller
         ]);
     }
 
+    public function mairies()
+    {
+        $mairies = User::where('role', 'mairie')->with('environments')->get();
+        return Inertia::render('Admin/Mairies/Index', [
+            'mairies' => $mairies,
+        ]);
+    }
+
     public function cities()
     {
         $locations = Location::with('environment')->get();
@@ -151,6 +159,7 @@ class AdminDashboardController extends Controller
 
     public function destroy(User $mairie)
     {
+        $mairie->environments()->delete();
         $mairie->delete();
         return redirect()->route('admin.dashboard')
             ->with('success', 'Mairie supprimée avec succès.');

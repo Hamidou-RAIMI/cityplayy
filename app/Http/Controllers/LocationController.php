@@ -19,10 +19,52 @@ class LocationController extends Controller
      * Afficher le formulaire de création de lieu (Mairie)
      */
 
-    
+
     public function create(): Response
     {
         return Inertia::render('Mairie/Locations/Create');
+    }
+
+    public function edit($id): Response
+    {
+        $location = Location::findOrFail($id);
+        return Inertia::render('Mairie/Locations/Edit', [
+            'location' => $location
+        ]);
+    }
+
+    public function update(Request $request, $id): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'order' => ['required', 'integer'],
+            'description' => ['required', 'string', 'max:500'],
+            'history' => ['nullable', 'string'],
+            'latitude' => ['required', 'numeric', 'between:-90,90'],
+            'longitude' => ['required', 'numeric', 'between:-180,180'],
+            'image' => ['nullable', 'image', 'max:2048'],
+        ]);
+
+        $location = Location::findOrFail($id);
+        $environment = Environment::where('mairie_id', Auth::id())->firstOrFail();
+
+        $imagePath = $location->image_path;
+        if ($request->hasFile('image')) {
+            $imagePath = 'storage/' . $request->file('image')->store('locations', 'public');
+        }
+
+        $location->update([
+            'name' => $validated['name'],
+            'order' => $validated['order'],
+            'description' => $validated['description'],
+            'history' => $validated['history'] ?? null,
+            'image_path' => $imagePath,
+            'location' => DB::raw("ST_GeomFromText('POINT({$validated['longitude']} {$validated['latitude']})')"),
+        ]);
+
+        return redirect()
+            ->route('mairie.locations')
+            ->with('success', 'Lieu mis à jour avec succès.');
     }
 
     /**
@@ -59,7 +101,7 @@ class LocationController extends Controller
         ]);
 
         return redirect()
-            ->route('mairie.dashboard')
+            ->route('mairie.locations')
             ->with('success', 'Lieu créé avec succès.');
     }
 
@@ -129,7 +171,7 @@ class LocationController extends Controller
         $distance = DB::table('locations')
             ->where('id', $location->id)
             ->selectRaw(
-                "ST_Distance_Sphere(coordinates, ST_GeomFromText(CONCAT('POINT(', ?, ' ', ?, ')'))) as distance",
+                "ST_Distance_Sphere(coordinates, ST_GeomFromText(CONCAT('POINT(', ?, ' ', ?, ')'),4326)) as distance",
                 [$validated['longitude'], $validated['latitude']]
             )
             ->value('distance');

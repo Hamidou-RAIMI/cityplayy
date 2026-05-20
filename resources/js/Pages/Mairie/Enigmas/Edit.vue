@@ -1,11 +1,12 @@
 <script setup>
-import { ref } from 'vue';
-import { router } from '@inertiajs/vue3';
+import { useForm } from '@inertiajs/vue3';
+import { Link } from '@inertiajs/vue3';
 import MairieLayout from '@/Layouts/MairieLayout.vue';
+import { Plus, Trash2 } from 'lucide-vue-next';
 
 const props = defineProps(['enigma', 'locations']);
 
-const form = ref({
+const form = useForm({
   location_id: props.enigma.location_id,
   difficulty: props.enigma.difficulty,
   question_text: props.enigma.question_text,
@@ -14,111 +15,116 @@ const form = ref({
   hints: props.enigma.hints && props.enigma.hints.length > 0 ? [...props.enigma.hints] : [''],
 });
 
-const processing = ref(false);
-
 function addHint() {
-  form.value.hints.push('');
+  form.hints.push('');
 }
 
 function removeHint(index) {
-  if (form.value.hints.length > 1) {
-    form.value.hints.splice(index, 1);
+  if (form.hints.length > 1) {
+    form.hints.splice(index, 1);
   }
 }
 
 function submit() {
-  processing.value = true;
-
-  const hintsToSave = form.value.hints.filter(hint => hint.trim() !== '');
-
-  router.put(route('mairie.enigmas.update', props.enigma.id), {
-    ...form.value,
+  const hintsToSave = form.hints.filter(hint => hint.trim() !== '');
+  form.put(route('mairie.enigmas.update', props.enigma.id), {
+    ...form,
     hints: hintsToSave.length > 0 ? hintsToSave : null,
-  }, {
-    onFinish: () => {
-      processing.value = false;
-    },
   });
 }
 </script>
 
 <template>
   <MairieLayout>
-    <div class="space-y-6">
-      <header class="flex items-center justify-between">
-        <h1 class="text-2xl font-semibold">Modifier l'énigme</h1>
-      </header>
+    <div class="min-h-screen bg-gradient-to-b from-blue-200 via-white to-blue-200 text-slate-800 p-6 font-sans">
+      <div class="max-w-3xl mx-auto space-y-6">
+        <header>
+          <Link
+            :href="route('mairie.enigmas')"
+            class="text-sm font-bold text-slate-500 hover:text-slate-800 transition mb-4 inline-flex items-center gap-2"
+          >
+            ← Retour sur la liste des énigmes
+          </Link>
+          <p class="text-xs uppercase tracking-[0.35em] font-black text-cyan-600">Énigmes</p>
+          <h1 class="mt-2 text-3xl font-black text-slate-800">Modifier l'énigme</h1>
+        </header>
 
-      <section class="rounded-[2rem] border border-neutral-800 bg-slate-900/60 p-8">
-        <form @submit.prevent="submit" class="space-y-6">
+        <form @submit.prevent="submit" class="space-y-6 rounded-[2.5rem] border border-white/50 bg-white/40 backdrop-blur-md shadow-[12px_12px_24px_rgba(163,177,198,0.25),-12px_-12px_24px_#ffffff] p-8">
+
           <div>
-            <label class="text-sm font-medium text-neutral-400">Lieu *</label>
+            <label class="text-xs font-black uppercase tracking-widest text-slate-500 mb-1 block px-1">Lieu *</label>
             <select
               v-model="form.location_id"
               required
-              class="mt-1 w-full rounded-xl border border-neutral-700 bg-slate-950/70 px-4 py-3 text-white focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
+              class="w-full bg-white/50 border border-white/50 rounded-xl px-4 py-3 text-sm text-slate-700 shadow-[inset_1px_1px_3px_rgba(0,0,0,0.05)] focus:border-cyan-500 focus:ring-cyan-500 font-bold outline-none transition-all"
             >
               <option value="" disabled>Sélectionner un lieu</option>
               <option v-for="loc in locations" :key="loc.id" :value="loc.id">
                 {{ loc.name }}
               </option>
             </select>
+            <p v-if="form.errors.location_id" class="text-xs text-red-500 font-bold mt-1">{{ form.errors.location_id }}</p>
           </div>
 
           <div>
-            <label class="text-sm font-medium text-neutral-400">Difficulté *</label>
+            <label class="text-xs font-black uppercase tracking-widest text-slate-500 mb-1 block px-1">Difficulté *</label>
             <select
               v-model="form.difficulty"
               required
-              class="mt-1 w-full rounded-xl border border-neutral-700 bg-slate-950/70 px-4 py-3 text-white focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
+              class="w-full bg-white/50 border border-white/50 rounded-xl px-4 py-3 text-sm text-slate-700 shadow-[inset_1px_1px_3px_rgba(0,0,0,0.05)] focus:border-cyan-500 focus:ring-cyan-500 font-bold outline-none transition-all"
             >
               <option value="enfant">Enfant</option>
               <option value="1">Niveau 1</option>
               <option value="2">Niveau 2</option>
               <option value="3">Niveau 3</option>
             </select>
+            <p v-if="form.errors.difficulty" class="text-xs text-red-500 font-bold mt-1">{{ form.errors.difficulty }}</p>
           </div>
 
           <div>
-            <label class="text-sm font-medium text-neutral-400">Question *</label>
+            <label class="text-xs font-black uppercase tracking-widest text-slate-500 mb-1 block px-1">Question *</label>
             <textarea
               v-model="form.question_text"
               required
               rows="3"
-              class="mt-1 w-full rounded-xl border border-neutral-700 bg-slate-950/70 px-4 py-3 text-white placeholder-neutral-600 focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
+              class="w-full bg-white/50 border border-white/50 rounded-xl px-4 py-3 text-sm text-slate-700 shadow-[inset_1px_1px_3px_rgba(0,0,0,0.05)] focus:border-cyan-500 focus:ring-cyan-500 font-bold outline-none transition-all placeholder:text-slate-400 resize-none"
               placeholder="Entrez la question de l'énigme"
             ></textarea>
+            <p v-if="form.errors.question_text" class="text-xs text-red-500 font-bold mt-1">{{ form.errors.question_text }}</p>
           </div>
 
           <div>
-            <label class="text-sm font-medium text-neutral-400">Description</label>
+            <label class="text-xs font-black uppercase tracking-widest text-slate-500 mb-1 block px-1">Description</label>
             <textarea
               v-model="form.description"
               rows="3"
-              class="mt-1 w-full rounded-xl border border-neutral-700 bg-slate-950/70 px-4 py-3 text-white placeholder-neutral-600 focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
+              class="w-full bg-white/50 border border-white/50 rounded-xl px-4 py-3 text-sm text-slate-700 shadow-[inset_1px_1px_3px_rgba(0,0,0,0.05)] focus:border-cyan-500 focus:ring-cyan-500 font-bold outline-none transition-all placeholder:text-slate-400 resize-none"
               placeholder="Description complémentaire (optionnel)"
             ></textarea>
+            <p v-if="form.errors.description" class="text-xs text-red-500 font-bold mt-1">{{ form.errors.description }}</p>
           </div>
 
           <div>
-            <label class="text-sm font-medium text-neutral-400">Indice principal (optionnel)</label>
+            <label class="text-xs font-black uppercase tracking-widest text-slate-500 mb-1 block px-1">Indice principal (optionnel)</label>
             <textarea
               v-model="form.hint_text"
               rows="2"
-              class="mt-1 w-full rounded-xl border border-neutral-700 bg-slate-950/70 px-4 py-3 text-white placeholder-neutral-600 focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
+              class="w-full bg-white/50 border border-white/50 rounded-xl px-4 py-3 text-sm text-slate-700 shadow-[inset_1px_1px_3px_rgba(0,0,0,0.05)] focus:border-cyan-500 focus:ring-cyan-500 font-bold outline-none transition-all placeholder:text-slate-400 resize-none"
               placeholder="Indice principal"
             ></textarea>
+            <p v-if="form.errors.hint_text" class="text-xs text-red-500 font-bold mt-1">{{ form.errors.hint_text }}</p>
           </div>
 
           <div>
             <div class="flex items-center justify-between mb-3">
-              <label class="text-sm font-medium text-neutral-400">Indices supplémentaires</label>
+              <label class="text-xs font-black uppercase tracking-widest text-slate-500">Indices supplémentaires</label>
               <button
                 type="button"
                 @click="addHint"
-                class="rounded-full bg-cyan-600 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-500 transition"
+                class="flex items-center gap-2 rounded-xl bg-white/50 border border-white/50 px-4 py-2 text-cyan-600 hover:text-cyan-500 hover:shadow-sm text-sm whitespace-nowrap font-bold transition"
               >
-                + Ajouter un indice
+                <Plus class="h-4 w-4" />
+                Ajouter un indice
               </button>
             </div>
             <div class="space-y-3">
@@ -126,39 +132,34 @@ function submit() {
                 <textarea
                   v-model="form.hints[index]"
                   rows="2"
-                  class="flex-1 rounded-xl border border-neutral-700 bg-slate-950/70 px-4 py-3 text-white placeholder-neutral-600 focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
+                  class="flex-1 w-full bg-white/50 border border-white/50 rounded-xl px-4 py-3 text-sm text-slate-700 shadow-[inset_1px_1px_3px_rgba(0,0,0,0.05)] focus:border-cyan-500 focus:ring-cyan-500 font-bold outline-none transition-all placeholder:text-slate-400 resize-none"
                   :placeholder="`Indice ${index + 1}`"
                 ></textarea>
                 <button
                   v-if="form.hints.length > 1"
                   type="button"
                   @click="removeHint(index)"
-                  class="rounded-full bg-red-600/20 px-4 py-2 text-sm font-semibold text-red-400 hover:bg-red-600/30 transition"
+                  class="rounded-xl bg-white/50 border border-red-200/50 px-4 py-2 text-red-500 hover:text-red-400 hover:bg-red-50 text-sm whitespace-nowrap font-bold transition"
                 >
-                  - Retirer
+                  <Trash2 class="h-4 w-4" />
                 </button>
               </div>
             </div>
           </div>
 
-          <div class="flex gap-3 pt-4">
-            <button
-              type="button"
-              @click="router.back()"
-              class="flex-1 rounded-full border border-neutral-700 bg-transparent px-6 py-3 text-sm font-semibold text-neutral-400 hover:border-neutral-600 hover:text-white transition"
+          <div class="pt-4 flex justify-end gap-3">
+            <Link
+              :href="route('mairie.enigmas')"
+              class="rounded-xl border border-white/50 bg-white/40 px-6 py-3 text-xs font-black uppercase tracking-wider text-slate-600 hover:bg-white/60 shadow-sm active:scale-95 transition-all"
             >
               Annuler
-            </button>
-            <button
-              type="submit"
-              :disabled="processing"
-              class="flex-1 rounded-full bg-cyan-600 px-6 py-3 text-sm font-semibold text-white hover:bg-cyan-500 transition disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {{ processing ? 'Mise à jour en cours...' : 'Mettre à jour l\'énigme' }}
+            </Link>
+            <button type="submit" :disabled="form.processing" class="rounded-xl bg-gradient-to-br from-cyan-400 to-blue-500 px-6 py-3 text-xs font-extrabold uppercase tracking-wider text-white shadow-[2px_2px_8px_rgba(163,177,198,0.35)] hover:from-cyan-300 hover:to-blue-400 active:scale-95 transition-all disabled:opacity-50">
+              {{ form.processing ? 'Mise à jour en cours...' : 'Mettre à jour l\'énigme' }}
             </button>
           </div>
         </form>
-      </section>
+      </div>
     </div>
   </MairieLayout>
 </template>

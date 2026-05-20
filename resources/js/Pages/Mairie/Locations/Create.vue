@@ -3,17 +3,17 @@
     <div class="max-w-xl mx-auto space-y-6">
       <header>
         <Link
-          :href="route('mairie.dashboard')"
+          :href="route('mairie.locations')"
           class="text-sm font-bold text-slate-500 hover:text-slate-800 transition mb-4 inline-flex items-center gap-2"
         >
-          ← Retour au tableau de bord
+          ← Retour sur la liste des lieux
         </Link>
         <p class="text-xs uppercase tracking-[0.35em] font-black text-cyan-600">Lieux</p>
         <h1 class="mt-2 text-3xl font-black text-slate-800">Ajouter un Point d'Intérêt</h1>
       </header>
 
       <form @submit.prevent="submit" class="space-y-6 rounded-[2.5rem] border border-white/50 bg-white/40 backdrop-blur-md shadow-[12px_12px_24px_rgba(163,177,198,0.25),-12px_-12px_24px_#ffffff] p-8">
-        
+
         <div>
           <label class="text-xs font-black uppercase tracking-widest text-slate-500 mb-1 block px-1">Nom du Lieu</label>
           <input type="text" v-model="form.name" class="w-full bg-white/50 border border-white/50 rounded-xl px-4 py-3 text-sm text-slate-700 shadow-[inset_1px_1px_3px_rgba(0,0,0,0.05)] focus:border-cyan-500 focus:ring-cyan-500 font-bold outline-none transition-all placeholder:text-slate-400" placeholder="Ex: Place Amazon" required />
@@ -59,7 +59,7 @@
 
         <div class="pt-4 flex justify-end gap-3">
           <Link
-            :href="route('mairie.dashboard')"
+            :href="route('mairie.locations')"
             class="rounded-xl border border-white/50 bg-white/40 px-6 py-3 text-xs font-black uppercase tracking-wider text-slate-600 hover:bg-white/60 shadow-sm active:scale-95 transition-all"
           >
             Annuler
