@@ -5,10 +5,10 @@ import { Link, router } from '@inertiajs/vue3';
 const currentPath = computed(() => route().current());
 
 const navItems = [
-  { name: 'Accueil', icon: '🏠', route: 'player.home', active: ['player.home'] },
-  { name: 'Carte', icon: '🗺️', route: 'player.map', active: ['player.map'] },
-  { name: 'Énigmes', icon: '🧩', route: 'player.enigmas', active: ['player.enigmas'] },
-  { name: 'Équipe', icon: '👥', route: 'player.team', active: ['player.team'] },
+  { name: 'Accueil', icon: '', route: 'player.home', active: ['player.home'] },
+  { name: 'Carte', icon: '', route: 'player.map', active: ['player.map'] },
+  { name: 'Énigmes', icon: '', route: 'player.enigmas', active: ['player.enigmas'] },
+  { name: 'Équipe', icon: '', route: 'player.team', active: ['player.team'] },
   { name: 'Plus', icon: '☰', active: ['player.ranking', 'player.notifications', 'player.profile'] },
 ];
 

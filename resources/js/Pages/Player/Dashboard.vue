@@ -50,7 +50,7 @@ function logout() {
           @click="logout" 
           class="rounded-xl bg-white/40 border border-white/50 px-4 py-2 text-xs font-black uppercase tracking-wider text-red-600 hover:bg-red-500/10 shadow-[2px_2px_5px_rgba(163,177,198,0.15),-2px_-2px_5px_#ffffff] transition active:scale-95"
         >
-          Déconnexion 🚪
+          Déconnexion
         </button>
       </div>
 

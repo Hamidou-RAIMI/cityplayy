@@ -195,7 +195,7 @@ async function proceedToStartGame() {
                           class="rounded-xl bg-gradient-to-br from-cyan-400 to-blue-500 px-4 py-2.5 text-xs font-black uppercase tracking-wider text-white hover:from-cyan-300 hover:to-blue-400 active:scale-95 transition-all duration-200 flex items-center gap-1.5 shadow-sm"
                         >
                           <span v-if="isCheckingLocation && pendingStartData?.enigma?.id === enigma.id">⏳</span>
-                          <span>Jouer 🚀</span>
+                          <span>Jouer</span>
                         </button>
                       </div>
                     </div>

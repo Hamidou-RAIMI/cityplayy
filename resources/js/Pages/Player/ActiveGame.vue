@@ -147,9 +147,9 @@ const maxAllowedHints = computed(() => {
 function getDifficultyLabel(diff) {
   switch(diff) {
     case 'enfant': return 'Enfant';
-    case '1': return 'F.1';
-    case '2': return 'F.2';
-    case '3': return 'F.3';
+    case '1': return 'Facile';
+    case '2': return 'Moyen';
+    case '3': return 'Difficile';
     default: return diff;
   }
 }
