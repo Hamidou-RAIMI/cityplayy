@@ -57,8 +57,8 @@ function closeLogoutConfirm() {
       <!-- Sidebar Header -->
       <div class="flex h-20 items-center justify-between border-b border-white/20 px-6">
         <Link :href="route('mairie.dashboard')" class="flex items-center gap-3">
-          <img src="/images/logo.png" alt="CityPlayy Logo" class="h-9 w-auto rounded-xl shadow-[4px_4px_10px_rgba(163,177,198,0.35),-4px_-4px_10px_#ffffff] border border-white/50" />
-          <span class="text-lg font-black tracking-wider bg-gradient-to-r from-slate-800 to-slate-600 bg-clip-text text-transparent">CityPlayy</span>
+          <img src="/images/logo.png" alt="CityPlay Logo" class="h-9 w-auto rounded-xl shadow-[4px_4px_10px_rgba(163,177,198,0.35),-4px_-4px_10px_#ffffff] border border-white/50" />
+          <span class="text-lg font-black tracking-wider bg-gradient-to-r from-slate-800 to-slate-600 bg-clip-text text-transparent">CityPlay</span>
         </Link>
         <button 
           @click="sidebarOpen = false" 
