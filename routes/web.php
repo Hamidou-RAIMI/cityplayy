@@ -35,6 +35,7 @@ Route::middleware(['auth', 'check.role:joueur'])->group(function () {
     Route::get('/classement', [PlayerController::class, 'ranking'])->name('player.ranking');
     Route::get('/notifications', [PlayerController::class, 'notifications'])->name('player.notifications');
     Route::get('/profil', [PlayerController::class, 'profile'])->name('player.profile');
+    Route::get('/historique', [PlayerController::class, 'history'])->name('player.history');
     Route::get('/game', [PlayerController::class, 'home'])->name('player.game');
 
     // 1. Quand le joueur clique sur le lien WhatsApp de la mairie (Rendu Inertia via joinGame)

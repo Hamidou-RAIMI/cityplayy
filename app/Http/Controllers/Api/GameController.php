@@ -404,7 +404,7 @@ public function joinGame($token)
             )
             ->value('distance');
 
-        if ($distance === null || $distance > 10000000000000000) {
+        if ($distance === null || $distance > 1000) {
             return response()->json([
                 'success' => false,
                 'message' => 'Vous êtes trop loin du lieu attendu.',

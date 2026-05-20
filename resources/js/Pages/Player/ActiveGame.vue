@@ -135,6 +135,10 @@ function showNotification(message, type = 'info') {
 const unlockedHints = ref([]);
 const unlockedCount = computed(() => unlockedHints.value.filter(hint => !hint.locked).length);
 
+// États pour les options d'échec
+const showSolution = ref(false);
+const revealedSolution = ref('');
+
 const maxAllowedHints = computed(() => {
   const diff = gameDifficulty.value;
   if (diff === 'enfant') return 5;
@@ -169,6 +173,28 @@ function handleRequestHint() {
 
   nextLockedHint.locked = false;
   showNotification(`Indice ${nextLockedHint.number} débloqué ! 💡`, 'success');
+}
+
+async function handleFailureOption(option) {
+  try {
+    const response = await axios.post('/api/game/action', {
+      enigma_id: currentEnigmaId.value,
+      option: option
+    });
+
+    if (response.data.success) {
+      if (option === 'voir_solution') {
+        revealedSolution.value = response.data.solution;
+        showSolution.value = true;
+        showNotification('Solution révélée !', 'success');
+      } else if (option === 'sauter') {
+        showNotification('Énigme sautée ! Passons à la suivante.', 'success');
+        closeSuccessModalAndContinue();
+      }
+    }
+  } catch (error) {
+    showNotification(error.response?.data?.message || 'Impossible de traiter cette action.', 'error');
+  }
 }
 
 const formattedTimer = computed(() => {
@@ -804,6 +830,42 @@ function unlockHint(index) {
           </div>
           <div v-else class="text-center py-6 px-4 bg-white/10 rounded-2xl border border-white/40 border-dashed text-slate-400 text-xs font-bold">
             Aucun indice demandé pour le moment. Cliquez sur le bouton ci-dessus pour révéler un indice.
+          </div>
+        </section>
+
+        <!-- Options d'échec -->
+        <section class="rounded-[2.5rem] border border-white/50 bg-white/35 p-6 shadow-[12px_12px_24px_rgba(163,177,198,0.25),-12px_-12px_24px_#ffffff] space-y-4">
+          <div class="flex items-center justify-between gap-4 border-b border-slate-200 pb-3">
+            <div>
+              <p class="text-xs uppercase tracking-[0.3em] text-slate-400 font-bold">Options d'échec</p>
+              <p class="text-[10px] text-slate-400 mt-1 font-bold">
+                Si vous bloquez, utilisez ces options (peut affecter votre score final)
+              </p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button
+              @click="handleFailureOption('voir_solution')"
+              class="w-full rounded-2xl py-4 text-xs font-black uppercase tracking-wider text-white bg-gradient-to-br from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 transition-all duration-300 active:scale-95 flex items-center justify-center gap-2 shadow-md"
+            >
+              🔓 Révéler la solution
+            </button>
+            <button
+              @click="handleFailureOption('sauter')"
+              class="w-full rounded-2xl py-4 text-xs font-black uppercase tracking-wider text-white bg-gradient-to-br from-slate-400 to-slate-600 hover:from-slate-300 hover:to-slate-500 transition-all duration-300 active:scale-95 flex items-center justify-center gap-2 shadow-md"
+            >
+              ⏭️ Sauter cette énigme
+            </button>
+          </div>
+
+          <!-- Affichage de la solution -->
+          <div v-if="showSolution && revealedSolution" class="rounded-2xl border border-amber-200 bg-amber-500/10 p-5 text-sm leading-relaxed text-amber-800 font-medium animate-in fade-in slide-in-from-bottom-2 duration-200">
+            <div class="flex items-center gap-2 border-b border-amber-200 pb-2 mb-3">
+              <span class="text-amber-600">🔓</span>
+              <span class="font-black text-amber-700 text-[11px] uppercase tracking-wider">Solution</span>
+            </div>
+            <p class="leading-relaxed">{{ revealedSolution }}</p>
           </div>
         </section>
 

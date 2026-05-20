@@ -14,7 +14,8 @@ import {
   User,
   LogOut,
   X,
-  LayoutDashboard
+  LayoutDashboard,
+  History
 } from 'lucide-vue-next';
 
 const currentPath = computed(() => route().current());
@@ -33,6 +34,7 @@ const navItems = [
   { name: 'Carte', icon: Map, route: 'player.map', active: ['player.map'] },
   { name: 'Énigmes', icon: Puzzle, route: 'player.enigmas', active: ['player.enigmas'] },
   { name: 'Équipe', icon: Users, route: 'player.team', active: ['player.team'] },
+  { name: 'Historique', icon: History, route: 'player.history', active: ['player.history'] },
   { name: 'Classement', icon: Trophy, route: 'player.ranking', active: ['player.ranking'] },
   { name: 'Notifications', icon: Bell, route: 'player.notifications', active: ['player.notifications'] },
   { name: 'Profil', icon: User, route: 'player.profile', active: ['player.profile'] },

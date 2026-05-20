@@ -150,7 +150,7 @@ function getDifficultyLabel(difficulty) {
                 <div class="mb-4">
                   <label class="text-xs font-black uppercase tracking-widest text-slate-500 mb-1 block px-1">Indice principal (optionnel)</label>
                   <textarea
-                    v-model="hintForms[enigma.id]?.hint_text"
+                    v-model="hintForms[enigma.id].hint_text"
                     rows="2"
                     class="w-full bg-white/50 border border-white/50 rounded-xl px-4 py-3 text-sm text-slate-700 shadow-[inset_1px_1px_3px_rgba(0,0,0,0.05)] focus:border-cyan-500 focus:ring-cyan-500 font-bold outline-none transition-all placeholder:text-slate-400 resize-none"
                     placeholder="Indice principal"
@@ -173,7 +173,7 @@ function getDifficultyLabel(difficulty) {
                   <div class="space-y-3">
                     <div v-for="(hint, index) in hintForms[enigma.id]?.hints" :key="index" class="flex gap-3">
                       <textarea
-                        v-model="hintForms[enigma.id]?.hints[index]"
+                        v-model="hintForms[enigma.id].hints[index]"
                         rows="2"
                         class="flex-1 w-full bg-white/50 border border-white/50 rounded-xl px-4 py-3 text-sm text-slate-700 shadow-[inset_1px_1px_3px_rgba(0,0,0,0.05)] focus:border-cyan-500 focus:ring-cyan-500 font-bold outline-none transition-all placeholder:text-slate-400 resize-none"
                         :placeholder="`Indice ${index + 1}`"

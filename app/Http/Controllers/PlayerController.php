@@ -131,4 +131,40 @@ class PlayerController extends Controller
             'player' => $player,
         ]);
     }
+
+    public function history()
+    {
+        $player = Auth::user();
+        
+        $gameSessions = \Illuminate\Support\Facades\DB::table('game_sessions')
+            ->where('user_id', $player->id)
+            ->leftJoin('environments', 'game_sessions.environment_id', '=', 'environments.id')
+            ->select(
+                'game_sessions.*',
+                'environments.name as city_name',
+                \Illuminate\Support\Facades\DB::raw('
+                    CASE 
+                        WHEN game_sessions.status = "en_cours" THEN "En cours"
+                        WHEN game_sessions.status = "termine" THEN "Terminé"
+                        WHEN game_sessions.status = "pause" THEN "En pause"
+                        ELSE game_sessions.status
+                    END as status_label
+                ')
+            )
+            ->orderBy('created_at', 'desc')
+            ->get()
+            ->map(function ($session) {
+                $session->success_ratio = $session->total_steps > 0 
+                    ? round(($session->solved_count / $session->total_steps) * 100, 1) 
+                    : 0;
+                $session->time_played = $session->time_remaining 
+                    ? gmdate('H:i:s', ($session->time_remaining > 0 ? (3600 - $session->time_remaining) : 3600)) 
+                    : '00:00:00';
+                return $session;
+            });
+
+        return Inertia::render('Player/History', [
+            'gameSessions' => $gameSessions,
+        ]);
+    }
 }
