@@ -43,8 +43,8 @@ function logout() {
     <div class="max-w-5xl mx-auto space-y-6 relative z-10">
       <div class="flex justify-between items-center">
         <div class="flex items-center gap-2.5">
-          <img src="/images/logo.png" alt="CityPlayy Logo" class="h-9 w-auto rounded-xl shadow-[4px_4px_10px_rgba(163,177,198,0.25),-4px_-4px_10px_#ffffff] border border-white/50" />
-          <span class="text-lg font-black tracking-wider bg-gradient-to-r from-slate-800 to-slate-600 bg-clip-text text-transparent">CityPlayy</span>
+          <img src="/images/logo.png" alt="CityPlay Logo" class="h-9 w-auto rounded-xl shadow-[4px_4px_10px_rgba(163,177,198,0.25),-4px_-4px_10px_#ffffff] border border-white/50" />
+          <span class="text-lg font-black tracking-wider bg-gradient-to-r from-slate-800 to-slate-600 bg-clip-text text-transparent">CityPlay</span>
         </div>
         <button 
           @click="logout" 

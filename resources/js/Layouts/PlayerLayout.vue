@@ -38,8 +38,8 @@ function logout() {
     <header class="sticky top-0 z-40 border-b border-white/40 bg-white/25 backdrop-blur-md shadow-[0_4px_20px_rgba(163,177,198,0.08)]">
       <div class="flex h-16 items-center justify-between px-4">
         <Link :href="route('player.home')" class="flex items-center gap-2.5 relative z-50">
-          <img src="/images/logo.png" alt="CityPlayy Logo" class="h-9 w-auto rounded-xl shadow-[4px_4px_10px_rgba(163,177,198,0.25),-4px_-4px_10px_#ffffff] border border-white/50" />
-          <span class="text-lg font-black tracking-wider bg-gradient-to-r from-slate-800 to-slate-600 bg-clip-text text-transparent">CityPlayy</span>
+          <img src="/images/logo.png" alt="CityPlay Logo" class="h-9 w-auto rounded-xl shadow-[4px_4px_10px_rgba(163,177,198,0.25),-4px_-4px_10px_#ffffff] border border-white/50" />
+          <span class="text-lg font-black tracking-wider bg-gradient-to-r from-slate-800 to-slate-600 bg-clip-text text-transparent">CityPlay</span>
         </Link>
         <div class="flex items-center gap-3 relative z-50">
           <Link :href="route('player.notifications')" class="relative h-9 w-9 rounded-xl flex items-center justify-center bg-white/40 border border-white/50 text-slate-700 shadow-[2px_2px_5px_rgba(163,177,198,0.15),-2px_-2px_5px_#ffffff] hover:shadow-inner cursor-pointer transition">

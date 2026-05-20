@@ -600,10 +600,15 @@ function unlockHint(index) {
 </script>
 
 <template>
-  <div class="min-h-screen bg-[#e8ecf1] text-slate-800 px-4 py-5 font-sans relative overflow-hidden">
+  <div class="min-h-screen bg-gradient-to-b from-blue-200 via-white to-blue-200 text-slate-800 px-4 py-5 font-sans relative overflow-hidden">
     <!-- Arrière-plan stylisé pour la profondeur de champ -->
     <div class="absolute -top-40 -left-40 w-96 h-96 bg-cyan-300/10 rounded-full blur-[120px] pointer-events-none"></div>
     <div class="absolute -bottom-40 -right-40 w-96 h-96 bg-blue-300/10 rounded-full blur-[120px] pointer-events-none"></div>
+    
+    <!-- Filigrane logo en arrière-plan -->
+    <div class="fixed inset-0 flex items-center justify-center pointer-events-none overflow-hidden select-none z-0">
+      <img src="/images/logo.png" alt="" class="w-[150vw] sm:w-[50vw] max-w-none h-auto object-contain opacity-20 filter grayscale" />
+    </div>
 
     <div class="mx-auto max-w-3xl space-y-6 pb-10 relative z-10">
       
