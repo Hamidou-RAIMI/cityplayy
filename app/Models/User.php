@@ -10,8 +10,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'remember_token'])]
+#[Fillable(['name', 'email', 'password', 'role', 'password_changed', 'two_factor_code', 'two_factor_expires_at'])]
+#[Hidden(['password', 'remember_token', 'two_factor_code', 'two_factor_expires_at'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
@@ -20,6 +20,21 @@ class User extends Authenticatable
     public function environments()
     {
         return $this->hasMany(Environment::class, 'mairie_id');
+    }
+
+    public function teams()
+    {
+        return $this->belongsToMany(Team::class)->withTimestamps();
+    }
+
+    public function createdTeams()
+    {
+        return $this->hasMany(Team::class, 'creator_id');
+    }
+
+    public function gameSessions()
+    {
+        return $this->hasMany(GameSession::class);
     }
 
     /**
@@ -32,6 +47,8 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'password_changed' => 'boolean',
+            'two_factor_expires_at' => 'datetime',
         ];
     }
 }

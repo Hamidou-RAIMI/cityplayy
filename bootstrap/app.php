@@ -20,6 +20,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'check.role' => \App\Http\Middleware\CheckRole::class,
             'force.password.change' => \App\Http\Middleware\ForcePasswordChange::class,
+            'guest' => \App\Http\Middleware\RedirectIfAuthenticated::class,
+            '2fa.verified' => \App\Http\Middleware\EnsureTwoFactorVerified::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

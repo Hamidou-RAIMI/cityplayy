@@ -31,9 +31,11 @@ class ParcoursGenerator
         $speedKmPerHour = $speeds[$locomotion];
         $maxDistanceKm = $speedKmPerHour * ($timeInMinutes / 60);
 
-        $locations = Location::with(['enigmas' => function ($query) use ($difficulty) {
-            $query->where('difficulty', $difficulty);
-        }])
+        $locations = Location::select('*')
+            ->selectRaw('ST_AsText(location) as location_wkt')
+            ->with(['enigmas' => function ($query) use ($difficulty) {
+                $query->where('difficulty', $difficulty);
+            }])
             ->where('environment_id', $environmentId)
             ->orderBy('order')
             ->get();
@@ -41,12 +43,26 @@ class ParcoursGenerator
         return $locations->filter(function (Location $location) {
             return $location->enigmas->isNotEmpty();
         })->map(function (Location $location) use ($difficulty) {
+            $coordinates = null;
+            if ($location->location_wkt && str_starts_with($location->location_wkt, 'POINT(')) {
+                $point = trim(substr($location->location_wkt, 6), ')');
+                $parts = explode(' ', $point);
+                if (count($parts) === 2) {
+                    $coordinates = [
+                        'longitude' => (float)$parts[0],
+                        'latitude' => (float)$parts[1],
+                    ];
+                }
+            }
+
             return [
                 'location_id' => $location->id,
                 'location_name' => $location->name,
                 'order' => $location->order,
                 'description' => $location->description,
-                'coordinates' => $location->coordinates,
+                'history' => $location->history,
+                'image_path' => $location->image_path,
+                'coordinates' => $coordinates,
                 'difficulty' => $difficulty,
                 'enigma' => $location->enigmas->first(),
             ];

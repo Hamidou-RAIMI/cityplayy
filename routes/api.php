@@ -16,6 +16,7 @@ Route::middleware(['auth:sanctum', 'check.role:joueur'])->group(function () {
     Route::post('/game/verify', [GameController::class, 'checkPosition'])->name('api.game.verify');
     Route::post('/game/action', [GameController::class, 'handleFailureOption'])->name('api.game.action');
     Route::post('/game/end', [GameController::class, 'pauseOrTerminate'])->name('api.game.end');
+    Route::get('/game/session/{id}/status', [GameController::class, 'getSessionStatus'])->name('api.game.status');
 
     Route::post('/team/create', [TeamController::class, 'store'])->name('api.team.create');
     Route::post('/team/join', [TeamController::class, 'joinByInviteToken'])->name('api.team.join');

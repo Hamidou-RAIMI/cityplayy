@@ -14,11 +14,15 @@ return new class extends Migration
         Schema::create('game_sessions', function (Blueprint $table) {
             $table->id();
             $table->foreignId('user_id')->constrained('users');
+            $table->foreignId('environment_id')->constrained('environments')->onDelete('cascade');
             $table->enum('mode', ['solo', 'equipe', 'challenge']);
             $table->enum('locomotion', ['pieds', 'velo', 'voiture']);
             $table->string('difficulty');
             $table->integer('time_remaining');
             $table->enum('status', ['en_cours', 'pause', 'termine']);
+            $table->integer('total_steps')->default(0);
+            $table->integer('solved_count')->default(0);
+            $table->integer('abandoned_count')->default(0);
             $table->timestamps();
         });
     }
