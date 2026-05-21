@@ -28,6 +28,27 @@ function confirmDelete() {
 function closeDeleteConfirm() {
   locationToDelete.value = null;
 }
+function getImageUrl(path) {
+  if (!path) return '';
+
+  // URL complète
+  if (path.startsWith('http')) {
+    return path;
+  }
+
+  // Si le chemin contient déjà storage/
+  if (path.startsWith('storage/')) {
+    return '/' + path;
+  }
+
+  // Si le chemin contient /storage/
+  if (path.startsWith('/storage/')) {
+    return path;
+  }
+
+  // Cas normal
+  return `/storage/${path}`;
+}
 </script>
 
 <template>
@@ -63,10 +84,10 @@ function closeDeleteConfirm() {
               <div class="flex items-start gap-4 flex-1 min-w-0">
                 <div v-if="loc.image_path" class="flex-shrink-0">
                   <img
-                    :src="loc.image_path.startsWith('http') || loc.image_path.startsWith('/storage/') ? loc.image_path : '/storage/' + loc.image_path"
-                    :alt="loc.name"
-                    class="w-24 h-24 object-cover rounded-xl border border-white/50 shadow-sm"
-                  />
+  :src="getImageUrl(loc.image_path)"
+  :alt="loc.name"
+  class="w-24 h-24 object-cover rounded-xl border border-white/50 shadow-sm"
+/>
                 </div>
                 <div class="flex-1 min-w-0">
                   <h3 class="text-lg font-bold text-slate-800">{{ loc.name }}</h3>

@@ -60,7 +60,7 @@ const props = defineProps(['environment']);
               <div class="flex items-start gap-4">
                 <div v-if="loc.image_path" class="flex-shrink-0">
                   <img
-                    :src="loc.image_path.startsWith('http') ? loc.image_path : '/storage/' + loc.image_path"
+                    :src="loc.image_path.startsWith('http') || loc.image_path.startsWith('/storage/') ? loc.image_path : '/storage/' + loc.image_path"
                     :alt="loc.name"
                     class="w-24 h-24 object-cover rounded-xl border border-white/50 shadow-sm"
                   />
@@ -70,6 +70,23 @@ const props = defineProps(['environment']);
                   <p v-if="loc.description" class="text-slate-500 text-sm mb-4 font-medium">
                     {{ loc.description }}
                   </p>
+                  
+                  <!-- Énigmes du lieu - uniquement les titres -->
+                  <div v-if="loc.enigmas && loc.enigmas.length > 0" class="mt-4 pt-4 border-t border-white/30">
+                    <h4 class="text-sm font-black text-slate-700 mb-3 uppercase tracking-wider">
+                      Énigmes disponibles ({{ loc.enigmas.length }})
+                    </h4>
+                    <div class="space-y-2">
+                      <div
+                        v-for="enigma in loc.enigmas"
+                        :key="enigma.id"
+                        class="flex items-center gap-2 px-3 py-2 rounded-lg bg-white/30 border border-white/20"
+                      >
+                        <span class="text-lg">🧩</span>
+                        <span class="text-sm font-bold text-slate-700">{{ enigma.question_text }}</span>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>

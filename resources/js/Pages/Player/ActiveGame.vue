@@ -56,6 +56,30 @@ const abandonEnigmaData = ref(null);
 const isSuccessModalOpen = ref(false);
 const successEnigmaData = ref(null);
 
+// Liste des villes disponibles pour le jeu sans invitation
+const cities = ref([]);
+const selectedCityId = ref(null);
+
+async function fetchCities() {
+  try {
+    const res = await axios.get('/api/villes');
+    if (res.data.success) {
+      cities.value = res.data.environments || [];
+      if (cities.value.length > 0) {
+        selectedCityId.value = cities.value[0].id;
+      }
+    }
+  } catch (err) {
+    console.error("Erreur de récupération des villes:", err);
+  }
+}
+
+function getSelectedCityName() {
+  if (props.environment) return props.environment.name;
+  const selectedCity = cities.value.find(c => c.id === selectedCityId.value);
+  return selectedCity ? selectedCity.name : 'votre ville';
+}
+
 // Formulaire de configuration
 const configForm = ref({
   mode: 'solo',
@@ -233,12 +257,35 @@ function getDistanceInMeters(lat1, lon1, lat2, lon2) {
   return R * c; // en mètres
 }
 
+// Résoudre l'URL de l'image (prise en compte du dossier storage/ public)
+function getImageUrl(path) {
+  if (!path) return '/images/enigmas/default.jpg';
+
+  if (path.startsWith('http')) {
+    return path;
+  }
+
+  if (path.startsWith('storage/')) {
+    return '/' + path;
+  }
+
+  if (path.startsWith('/storage/')) {
+    return path;
+  }
+
+  if (path.startsWith('/')) {
+    return path;
+  }
+
+  return `/storage/${path}`;
+}
+
 // Charger l'énigme courante
 const loadEnigmaData = () => {
   const step = steps.value[currentStepIndex.value];
   if (!step || !step.enigma) return;
 
-  currentCity.value = props.environment ? props.environment.name : 'Zone Active';
+  currentCity.value = getSelectedCityName();
   enigmaTitle.value = step.enigma.question_text || 'Énigme';
   enigmaDescription.value = step.description || step.enigma.description || 'Trouvez ce lieu pour résoudre l\'énigme !';
   currentEnigmaId.value = step.enigma.id;
@@ -283,6 +330,10 @@ onMounted(async () => {
   // Charger l'équipe active si elle existe
   await fetchActiveTeam();
 
+  if (!props.token) {
+    await fetchCities();
+  }
+
   // Détecter la jointure d'équipe
   const urlParams = new URLSearchParams(window.location.search);
   const teamToken = urlParams.get('team_token');
@@ -322,7 +373,8 @@ onMounted(async () => {
         loadEnigmaData();
         startCountdown();
       } else {
-        errorMessage.value = "Aucune session de jeu active. Veuillez en démarrer une depuis le tableau de bord.";
+        // Pas de session active en cours : on reste sur la page de config
+        isGameStarted.value = false;
       }
     } catch (error) {
       console.error("Erreur lors de l'initialisation sans jeton :", error);
@@ -372,8 +424,19 @@ function checkProximityAndStart() {
   isCheckingGPS.value = true;
   showProximityError.value = false;
 
+  let targetCoords = null;
+
+  if (props.token && props.centerCoords && props.centerCoords.latitude && props.centerCoords.longitude) {
+    targetCoords = props.centerCoords;
+  } else if (!props.token && selectedCityId.value) {
+    const selectedCity = cities.value.find(c => c.id === selectedCityId.value);
+    if (selectedCity && selectedCity.center_coords) {
+      targetCoords = selectedCity.center_coords;
+    }
+  }
+
   // Si l'environnement ou les coordonnées ne sont pas fournis, ou bypass actif
-  if (!props.centerCoords || !props.centerCoords.latitude || !props.centerCoords.longitude || simulateGPS.value) {
+  if (!targetCoords || !targetCoords.latitude || !targetCoords.longitude || simulateGPS.value) {
     isCheckingGPS.value = false;
     isConfigModalOpen.value = true;
     return;
@@ -390,7 +453,7 @@ function checkProximityAndStart() {
       const lat = position.coords.latitude;
       const lon = position.coords.longitude;
 
-      const dist = getDistanceInMeters(lat, lon, props.centerCoords.latitude, props.centerCoords.longitude);
+      const dist = getDistanceInMeters(lat, lon, targetCoords.latitude, targetCoords.longitude);
       computedDistance.value = dist;
 
       // 15 km max = 15000 mètres
@@ -423,13 +486,20 @@ async function handleLaunchGame() {
   isConfigModalOpen.value = false;
   
   try {
-    const response = await axios.post('/api/game/start', {
-      token: props.token,
+    const payload = {
       mode: configForm.value.mode,
       difficulty: configForm.value.difficulty,
       locomotion: configForm.value.locomotion,
       time_in_minutes: configForm.value.time_in_minutes
-    });
+    };
+
+    if (props.token) {
+      payload.token = props.token;
+    } else {
+      payload.city_id = selectedCityId.value;
+    }
+
+    const response = await axios.post('/api/game/start', payload);
 
     if (response.data.success) {
       sessionId.value = response.data.session_id;
@@ -661,11 +731,29 @@ function unlockHint(index) {
               Nouvelle Aventure
             </span>
             <h1 class="text-4xl font-black tracking-tight text-slate-800 mt-4 leading-tight">
-              Explorez {{ environment ? environment.name : 'votre ville' }} !
+              Explorez {{ getSelectedCityName() }} !
             </h1>
             <p class="text-slate-500 max-w-md mx-auto text-sm leading-relaxed mt-2 font-medium">
               Une série d'énigmes et de secrets passionnants vous attend. Pour pouvoir jouer, vous devez être présent physiquement dans la ville.
             </p>
+            
+            <!-- Sélection de la ville si accès direct sans token -->
+            <div v-if="!token && cities.length > 0" class="max-w-md mx-auto space-y-2 text-left pt-4">
+              <label class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Sélectionnez votre ville de jeu</label>
+              <div class="relative">
+                <select
+                  v-model="selectedCityId"
+                  class="w-full bg-white/50 border border-white/50 rounded-2xl px-4 py-3 text-sm text-slate-700 font-bold focus:outline-none focus:border-cyan-500/50 shadow-[inset_1px_1px_3px_rgba(0,0,0,0.05)] appearance-none"
+                >
+                  <option v-for="city in cities" :key="city.id" :value="city.id">
+                    📍 {{ city.name }}
+                  </option>
+                </select>
+                <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-slate-500">
+                  ▼
+                </div>
+              </div>
+            </div>
           </div>
 
           <!-- Carte interactive d'information -->
@@ -711,7 +799,7 @@ function unlockHint(index) {
           </div>
           <h3 class="text-md font-black text-red-600">Vous n'êtes pas sur place !</h3>
           <p class="text-xs text-slate-500 font-bold leading-relaxed">
-            Pour pouvoir jouer aux énigmes de {{ environment ? environment.name : 'cette ville' }}, vous devez obligatoirement être situé dans la commune de jeu.
+            Pour pouvoir jouer aux énigmes de {{ getSelectedCityName() }}, vous devez obligatoirement être situé dans la commune de jeu.
             <span v-if="computedDistance !== null" class="block mt-2 text-cyan-600 font-extrabold">
               Distance estimée : {{ (computedDistance / 1000).toFixed(1) }} km (Maximum requis : 15.0 km)
             </span>
@@ -1098,7 +1186,7 @@ function unlockHint(index) {
             <div class="relative rounded-3xl overflow-hidden border border-white/50 bg-white/20 h-48 flex items-center justify-center shadow-sm">
               <img
                 v-if="abandonEnigmaData.image && abandonEnigmaData.image !== '/images/enigmas/default.jpg'"
-                :src="abandonEnigmaData.image.startsWith('http') || abandonEnigmaData.image.startsWith('/') ? abandonEnigmaData.image : '/' + abandonEnigmaData.image"
+                :src="getImageUrl(abandonEnigmaData.image)"
                 alt="Photo du lieu"
                 class="w-full h-full object-cover"
               />
@@ -1181,7 +1269,7 @@ function unlockHint(index) {
             <div class="relative rounded-3xl overflow-hidden border border-white/50 bg-white/20 h-48 flex items-center justify-center shadow-sm">
               <img
                 v-if="successEnigmaData.image && successEnigmaData.image !== '/images/enigmas/default.jpg'"
-                :src="successEnigmaData.image.startsWith('http') || successEnigmaData.image.startsWith('/') ? successEnigmaData.image : '/' + successEnigmaData.image"
+                :src="getImageUrl(successEnigmaData.image)"
                 alt="Photo du lieu"
                 class="w-full h-full object-cover"
               />
