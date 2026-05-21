@@ -39,6 +39,12 @@ const cities = ref([]);
 const selectedCity = ref(null);
 const selectedDifficulty = ref('1');
 
+// États pour la gestion d'équipe
+const activeTeam = ref(null);
+const newTeamName = ref('');
+const isCreatingTeam = ref(false);
+const isCopied = ref(false);
+
 const isCheckingLocation = ref(false);
 const showProximityConfirmModal = ref(false);
 
@@ -83,6 +89,51 @@ function handleLogout() {
 
 function handleStartGame() {
   isModalOpen.value = true;
+}
+
+// Créer une équipe
+async function handleCreateTeam() {
+  if (!newTeamName.value.trim()) return;
+  
+  isCreatingTeam.value = true;
+  try {
+    const response = await axios.post('/api/team/create', { 
+      name: newTeamName.value 
+    });
+    
+    if (response.data.success) {
+      activeTeam.value = response.data.team;
+      newTeamName.value = '';
+      showNotification('Équipe créée avec succès ! 🎉', 'success');
+    }
+  } catch (error) {
+    showNotification(error.response?.data?.message || 'Erreur lors de la création de l\'équipe.', 'error');
+  } finally {
+    isCreatingTeam.value = false;
+  }
+}
+
+// Copier le lien d'invitation
+function copyInviteLink() {
+  if (!activeTeam.value) return;
+  navigator.clipboard.writeText(activeTeam.value.invite_url);
+  isCopied.value = true;
+  showNotification('Lien d\'invitation copié !', 'success');
+  setTimeout(() => {
+    isCopied.value = false;
+  }, 2000);
+}
+
+// Rafraîchir l'équipe
+async function fetchActiveTeam() {
+  try {
+    const response = await axios.get('/api/team/active');
+    if (response.data.success) {
+      activeTeam.value = response.data.team;
+    }
+  } catch (error) {
+    console.error('Erreur lors du chargement de l\'équipe:', error);
+  }
 }
 
 function getDistanceInMeters(lat1, lon1, lat2, lon2) {
@@ -224,50 +275,13 @@ function handleViewChallenges() {
           <span class="rounded-xl bg-slate-200/50 border border-white/40 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.25em] text-cyan-600 shadow-[inset_1px_1px_3px_rgba(0,0,0,0.05)]">Mode Jeu</span>
         </div>
 
-        <div class="mt-8 grid gap-4 md:grid-cols-3">
-          <label class="rounded-2xl bg-white/20 p-4 border border-white/40 shadow-[inset_1px_1px_4px_rgba(163,177,198,0.1),-1px_-1px_4px_#ffffff]">
-            <span class="block text-[10px] uppercase font-bold text-slate-400">Mode</span>
-            <select v-model="selectedMode" class="mt-3 w-full rounded-xl bg-white/50 border border-white/50 px-3 py-2 text-sm text-slate-700 outline-none focus:border-cyan-400 shadow-sm">
-              <option value="solo">Solo</option>
-              <option value="equipe">Équipe</option>
-              <option value="challenge">Challenge</option>
-            </select>
-          </label>
-
-          <label class="rounded-2xl bg-white/20 p-4 border border-white/40 shadow-[inset_1px_1px_4px_rgba(163,177,198,0.1),-1px_-1px_4px_#ffffff]">
-            <span class="block text-[10px] uppercase font-bold text-slate-400">Locomotion</span>
-            <select v-model="selectedLocomotion" class="mt-3 w-full rounded-xl bg-white/50 border border-white/50 px-3 py-2 text-sm text-slate-700 outline-none focus:border-cyan-400 shadow-sm">
-              <option value="pieds">Pieds</option>
-              <option value="velo">Vélo</option>
-              <option value="voiture">Voiture</option>
-            </select>
-          </label>
-
-          <label class="rounded-2xl bg-white/20 p-4 border border-white/40 shadow-[inset_1px_1px_4px_rgba(163,177,198,0.1),-1px_-1px_4px_#ffffff]">
-            <span class="block text-[10px] uppercase font-bold text-slate-400">Temps (min)</span>
-            <input type="number" v-model.number="selectedTime" min="5" class="mt-3 w-full rounded-xl bg-white/50 border border-white/50 px-3 py-2 text-sm text-slate-700 outline-none focus:border-cyan-400 shadow-sm" />
-          </label>
-        </div>
-
-        <button @click="handleStartGame" class="mt-6 inline-flex w-full items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-400 to-blue-500 px-6 py-4 text-base font-extrabold text-white shadow-[2px_2px_8px_rgba(163,177,198,0.35)] hover:from-cyan-300 hover:to-blue-400 active:scale-95 transition-all duration-300">
-          Choisir ma ville et démarrer
+        <button
+          @click="handleStartGame"
+          class="mt-6 inline-flex w-full items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-400 to-blue-500 px-6 py-4 text-base font-extrabold text-white shadow-[2px_2px_8px_rgba(163,177,198,0.35)] hover:from-cyan-300 hover:to-blue-400 active:scale-95 transition-all duration-300"
+        >
+          Démarrer le jeu
         </button>
-      </section>
-
-      <!-- Join Team Card -->
-      <section class="bg-white/40 border border-white/50 backdrop-blur-md rounded-[2rem] p-5 shadow-[12px_12px_24px_rgba(163,177,198,0.25),-12px_-12px_24px_#ffffff] transition-all duration-300 hover:-translate-y-0.5">
-        <div class="flex items-center justify-between gap-3">
-          <div>
-            <p class="text-xs uppercase tracking-wider text-slate-400 font-bold">Rejoindre une équipe</p>
-            <p class="mt-2 text-2xl font-black text-slate-700">Code invité</p>
-          </div>
-        </div>
-        <div class="mt-5 flex flex-col gap-3">
-          <input v-model="inviteCode" placeholder="ABCD12" class="w-full rounded-xl bg-white/50 border border-white/50 px-4 py-3 text-sm text-slate-700 outline-none focus:border-cyan-400 shadow-[inset_2px_2px_5px_rgba(163,177,198,0.15)]" />
-          <button @click="handleJoinTeam" class="rounded-xl bg-white/60 border border-white/60 px-4 py-3 text-xs font-bold uppercase tracking-wider text-cyan-600 shadow-[2px_2px_5px_rgba(163,177,198,0.15),-2px_-2px_5px_#ffffff] hover:shadow-inner active:scale-95 transition-all">
-            Rejoindre
-          </button>
-        </div>
+        
       </section>
 
       <!-- Active Challenges Card -->
@@ -307,6 +321,87 @@ function handleViewChallenges() {
               </button>
               <div v-if="cities.length === 0" class="rounded-2xl border border-white/50 bg-white/20 px-4 py-4 text-xs text-slate-400 text-center font-bold">
                 Chargement des villes...
+              </div>
+            </div>
+          </div>
+
+          <!-- Mode de jeu -->
+          <div class="space-y-2">
+            <label class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Mode de jeu</label>
+            <div class="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                v-for="m in ['solo', 'equipe', 'challenge']"
+                :key="m"
+                @click="selectedMode = m"
+                :class="selectedMode === m ? 'bg-gradient-to-br from-cyan-400 to-blue-500 text-white font-bold' : 'bg-white/40 text-slate-500 border border-white/50'"
+                class="py-2.5 rounded-xl text-xs transition uppercase tracking-wider text-center capitalize shadow-sm"
+              >
+                {{ m }}
+              </button>
+            </div>
+          </div>
+
+          <!-- Gestion de l'équipe (s'affiche uniquement si le mode est Équipe) -->
+          <div v-if="selectedMode === 'equipe'" class="p-4 rounded-3xl border border-white/40 bg-white/20 space-y-4 animate-in fade-in slide-in-from-top-4 duration-200">
+            <h4 class="text-[10px] font-black uppercase tracking-wider text-cyan-600 font-bold">
+              👥 Gestion de votre Équipe (Max 10 joueurs)
+            </h4>
+
+            <!-- Si l'utilisateur n'a pas encore d'équipe -->
+            <div v-if="!activeTeam" class="space-y-3">
+              <p class="text-xs text-slate-400 font-bold">Vous n'avez pas encore d'équipe pour cette partie. Créez-en une pour inviter vos amis !</p>
+              <div class="flex gap-2">
+                <input
+                  type="text"
+                  v-model="newTeamName"
+                  placeholder="Nom de l'équipe..."
+                  class="flex-1 bg-white/50 border border-white/50 rounded-xl px-4 py-2 text-xs text-slate-700 outline-none focus:border-cyan-500 shadow-[inset_1px_1px_3px_rgba(0,0,0,0.05)] font-bold"
+                />
+                <button
+                  type="button"
+                  @click="handleCreateTeam"
+                  :disabled="!newTeamName.trim() || isCreatingTeam"
+                  class="bg-cyan-500 hover:bg-cyan-600 text-slate-950 font-extrabold px-4 py-2 rounded-xl text-xs transition disabled:opacity-50"
+                >
+                  {{ isCreatingTeam ? 'Création...' : 'Créer' }}
+                </button>
+              </div>
+            </div>
+
+            <!-- Si l'utilisateur a créé ou rejoint une équipe -->
+            <div v-else class="space-y-4">
+              <div class="flex items-center justify-between">
+                <div>
+                  <span class="text-xs text-slate-400 block font-bold">Équipe active :</span>
+                  <strong class="text-sm text-slate-800 font-extrabold">{{ activeTeam.name }}</strong>
+                </div>
+                <button
+                  type="button"
+                  @click="copyInviteLink"
+                  class="px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5"
+                  :class="isCopied ? 'bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 shadow-inner' : 'bg-white/60 text-cyan-600 border border-white/50 hover:bg-white/70 shadow-sm'"
+                >
+                  {{ isCopied ? 'Lien copié ! ✔️' : '🔗 Inviter des amis' }}
+                </button>
+              </div>
+
+              <!-- Liste des membres de l'équipe (Max 10) -->
+              <div class="space-y-2">
+                <div class="flex justify-between items-center text-[9px] text-slate-400 uppercase font-black">
+                  <span>Membres ({{ activeTeam.members?.length || 0 }} / 10)</span>
+                  <span class="text-cyan-600 cursor-pointer hover:underline" @click="fetchActiveTeam">🔄 Rafraîchir</span>
+                </div>
+                <div class="grid grid-cols-2 gap-1.5">
+                  <div
+                    v-for="member in activeTeam.members"
+                    :key="member.id"
+                    class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/40 border border-white/50 text-xs text-slate-600 font-bold"
+                  >
+                    <span class="text-slate-400 text-[10px]">👤</span>
+                    <span class="truncate">{{ member.name }}</span>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -377,7 +472,7 @@ function handleViewChallenges() {
             @click="confirmAndStart(true)"
             class="w-full py-4 rounded-2xl bg-gradient-to-br from-cyan-400 to-blue-500 text-xs font-extrabold uppercase tracking-wider text-white shadow-md transition active:scale-95"
           >
-            Confirmer et démarrer quand même 🚀
+            Confirmer et démarrer quand même
           </button>
           <button
             @click="showProximityConfirmModal = false"
@@ -404,5 +499,3 @@ function handleViewChallenges() {
     </div>
   </PlayerLayout>
 </template>
-
-
