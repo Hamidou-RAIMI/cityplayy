@@ -20,7 +20,7 @@ Route::get('/ville/{id}', [PublicController::class, 'showCity'])->name('public.c
 // -------------------------------------------------------------
 // ESPACE JOUEUR (Protégé par le rôle joueur)
 // -------------------------------------------------------------
-Route::middleware(['auth', 'check.role:joueur'])->group(function () {
+Route::middleware(['auth', '2fa.verified', 'check.role:joueur'])->group(function () {
 
     // Navigation générale (Web / Inertia)
     Route::get('/home', [PlayerController::class, 'homeplayer'])->name('player.home');
@@ -64,7 +64,7 @@ Route::middleware(['auth', 'check.role:joueur'])->group(function () {
 // -------------------------------------------------------------
 // ESPACE SUPER ADMIN
 // -------------------------------------------------------------
-Route::middleware(['auth', 'check.role:super_admin'])->group(function () {
+Route::middleware(['auth', '2fa.verified', 'check.role:super_admin'])->group(function () {
     Route::get('/admin/dashboard', [AdminDashboardController::class, 'index'])->name('admin.dashboard');
     Route::get('/admin/mairies', [AdminDashboardController::class, 'mairies'])->name('admin.mairies.index');
     Route::get('/admin/mairies/create', [AdminDashboardController::class, 'create'])->name('admin.mairies.create');

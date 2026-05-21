@@ -23,13 +23,6 @@ const showMobileMenu = ref(false);
 const showLogoutConfirm = ref(false);
 
 const navItems = [
-<<<<<<< HEAD
-  { name: 'Accueil', icon: '', route: 'player.home', active: ['player.home'] },
-  { name: 'Carte', icon: '', route: 'player.map', active: ['player.map'] },
-  { name: 'Énigmes', icon: '', route: 'player.enigmas', active: ['player.enigmas'] },
-  { name: 'Équipe', icon: '', route: 'player.team', active: ['player.team'] },
-  { name: 'Plus', icon: '☰', active: ['player.ranking', 'player.notifications', 'player.profile'] },
-=======
   { name: 'Accueil', icon: Home, route: 'player.home', active: ['player.home'] },
   { name: 'Carte', icon: Map, route: 'player.map', active: ['player.map'] },
   { name: 'Énigmes', icon: Puzzle, route: 'player.enigmas', active: ['player.enigmas'] },
@@ -38,7 +31,6 @@ const navItems = [
   { name: 'Classement', icon: Trophy, route: 'player.ranking', active: ['player.ranking'] },
   { name: 'Notifications', icon: Bell, route: 'player.notifications', active: ['player.notifications'] },
   { name: 'Profil', icon: User, route: 'player.profile', active: ['player.profile'] },
->>>>>>> 6e3e0c1 (vérification presque okay)
 ];
 
 function openLogoutConfirm() {

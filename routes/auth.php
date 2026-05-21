@@ -33,9 +33,15 @@ Route::middleware('guest')->group(function () {
 
     Route::post('reset-password', [NewPasswordController::class, 'store'])
         ->name('password.store');
+
+    // Routes pour la vérification 2FA
+    Route::get('two-factor-challenge', [AuthenticatedSessionController::class, 'showTwoFactorChallenge'])
+        ->name('two-factor.login');
+    Route::post('two-factor-challenge', [AuthenticatedSessionController::class, 'handleTwoFactorChallenge'])
+        ->name('two-factor.login.post');
 });
 
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', '2fa.verified'])->group(function () {
     Route::get('verify-email', EmailVerificationPromptController::class)
         ->name('verification.notice');
 
@@ -53,7 +59,9 @@ Route::middleware('auth')->group(function () {
     Route::post('confirm-password', [ConfirmablePasswordController::class, 'store']);
 
     Route::put('password', [PasswordController::class, 'update'])->name('password.update');
+});
 
+Route::middleware('auth')->group(function () {
     Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])
         ->name('logout');
 });

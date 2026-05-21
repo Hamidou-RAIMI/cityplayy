@@ -95,6 +95,7 @@ class AdminDashboardController extends Controller
             'environment_name' => ['required', 'string', 'max:150'],
             'data_retention_days' => ['required', 'integer', 'min:1'],
             'conclusion_message' => ['required', 'string'],
+            'image' => ['nullable', 'image', 'max:2048'],
         ]);
 
         $temporaryPassword = 'password';
@@ -107,12 +108,19 @@ class AdminDashboardController extends Controller
             'password_changed' => false,
         ]);
 
-        Environment::create([
+        $environmentData = [
             'name' => $request->environment_name,
             'data_retention_days' => $request->data_retention_days,
             'conclusion_message' => $request->conclusion_message,
             'mairie_id' => $mairie->id,
-        ]);
+        ];
+
+        if ($request->hasFile('image')) {
+            $path = $request->file('image')->store('environments', 'public');
+            $environmentData['image_path'] = $path;
+        }
+
+        Environment::create($environmentData);
 
         return redirect()->route('admin.dashboard')
             ->with('success', 'Mairie créée avec succès. Mot de passe temporaire : ' . $temporaryPassword);
@@ -137,6 +145,7 @@ class AdminDashboardController extends Controller
             'environment_name' => ['required', 'string', 'max:150'],
             'data_retention_days' => ['required', 'integer', 'min:1'],
             'conclusion_message' => ['required', 'string'],
+            'image' => ['nullable', 'image', 'max:2048'],
         ]);
 
         $mairie->update([
@@ -146,11 +155,21 @@ class AdminDashboardController extends Controller
 
         $environment = $mairie->environments->first();
         if ($environment) {
-            $environment->update([
+            $environmentData = [
                 'name' => $request->environment_name,
                 'data_retention_days' => $request->data_retention_days,
                 'conclusion_message' => $request->conclusion_message,
-            ]);
+            ];
+
+            if ($request->hasFile('image')) {
+                if ($environment->image_path && \Storage::disk('public')->exists($environment->image_path)) {
+                    \Storage::disk('public')->delete($environment->image_path);
+                }
+                $path = $request->file('image')->store('environments', 'public');
+                $environmentData['image_path'] = $path;
+            }
+
+            $environment->update($environmentData);
         }
 
         return redirect()->route('admin.dashboard')

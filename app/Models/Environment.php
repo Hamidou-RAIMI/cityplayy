@@ -14,6 +14,7 @@ class Environment extends Model
         'data_retention_days',
         'conclusion_message',
         'mairie_id',
+        'image_path',
     ];
 
     public function mairie()

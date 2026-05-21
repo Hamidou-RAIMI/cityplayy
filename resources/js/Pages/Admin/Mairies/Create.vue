@@ -3,7 +3,7 @@ import { ref } from 'vue';
 import { router, Link, usePage } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import InputError from '@/Components/InputError.vue';
-import { ArrowLeft } from 'lucide-vue-next';
+import { ArrowLeft, Upload } from 'lucide-vue-next';
 
 const { props: pageProps } = usePage();
 
@@ -14,12 +14,35 @@ const form = ref({
   environment_name: '',
   data_retention_days: 30,
   conclusion_message: '',
+  image: null,
 });
+const imagePreview = ref(null);
+
+function handleImageChange(event) {
+  const file = event.target.files[0];
+  if (file) {
+    form.value.image = file;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      imagePreview.value = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+}
 
 function submit() {
   console.log('Form data to send:', form.value);
   processing.value = true;
-  router.post(route('admin.mairies.store'), form.value, {
+  const formData = new FormData();
+  formData.append('name', form.value.name);
+  formData.append('email', form.value.email);
+  formData.append('environment_name', form.value.environment_name);
+  formData.append('data_retention_days', form.value.data_retention_days);
+  formData.append('conclusion_message', form.value.conclusion_message);
+  if (form.value.image) {
+    formData.append('image', form.value.image);
+  }
+  router.post(route('admin.mairies.store'), formData, {
     onFinish: () => {
       processing.value = false;
     },
@@ -103,6 +126,40 @@ function submit() {
                 placeholder="Ex: Cotonou"
               />
               <InputError :message="pageProps.errors.environment_name" class="mt-2" />
+            </div>
+
+            <div>
+              <label class="text-xs font-black uppercase tracking-widest text-slate-500 mb-1 block">Image de la ville</label>
+              <div class="mt-1 space-y-3">
+                <div
+                  v-if="imagePreview"
+                  class="relative rounded-xl overflow-hidden border border-white/50 bg-white/30"
+                >
+                  <img :src="imagePreview" alt="Preview" class="w-full h-48 object-cover" />
+                  <button
+                    type="button"
+                    @click="imagePreview = null; form.image = null"
+                    class="absolute top-2 right-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600"
+                  >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </button>
+                </div>
+                <label
+                  class="flex items-center justify-center gap-2 w-full rounded-xl border border-dashed border-white/50 bg-white/30 px-4 py-6 text-sm text-slate-500 cursor-pointer hover:bg-white/50 transition"
+                >
+                  <Upload class="w-5 h-5" />
+                  <span class="font-bold">{{ imagePreview ? 'Changer l\'image' : 'Ajouter une image' }}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    @change="handleImageChange"
+                    class="hidden"
+                  />
+                </label>
+              </div>
+              <InputError :message="pageProps.errors.image" class="mt-2" />
             </div>
 
             <div>
