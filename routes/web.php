@@ -14,7 +14,10 @@ use Inertia\Inertia;
 // -------------------------------------------------------------
 // PAGES PUBLIQUES
 // -------------------------------------------------------------
-Route::get('/', [PublicController::class, 'index'])->name('public.index');
+Route::get('/', function () {
+    return Inertia::render('Welcome');
+})->name('welcome');
+Route::get('/index', [PublicController::class, 'index'])->name('public.index');
 Route::get('/ville/{id}', [PublicController::class, 'showCity'])->name('public.city.show');
 
 // Servir les fichiers de storage sans lien symbolique
