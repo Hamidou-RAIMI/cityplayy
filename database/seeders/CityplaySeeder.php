@@ -25,7 +25,7 @@ class CityplaySeeder extends Seeder
 
         // 2. Mairie
         $mairie = User::forceCreate([
-            'name' => 'Mairie de Cotonou',
+            'name' => 'Cotonou',
             'email' => 'billionstravel0@gmail.com',
             'password' => Hash::make('password'),
             'role' => 'mairie',
@@ -63,30 +63,30 @@ class CityplaySeeder extends Seeder
         DB::table('locations')->insert([
             [
                 'environment_id' => $environmentId,
-                'name' => 'Place Amazon',
+                'name' => 'Dame de Fer',
                 'order' => 1,
                 'location' => DB::raw("ST_GeomFromText('POINT(2.3925 6.3708)', 4326)"),
-                'description' => 'Place Amazon, un point de repère populaire à Cotonou.',
+                'description' => 'Dame de Fer, un point de repère populaire à Cotonou.',
                 'history' => 'La statue de l\'Amazone à Cotonou est un monument érigé en hommage aux guerrières du Dahomey, symbole de courage, de bravoure et de patriotisme féminin béninois.',
                 'created_at' => now(),
                 'updated_at' => now(),
             ],
             [
                 'environment_id' => $environmentId,
-                'name' => 'Cité Ministérielle',
+                'name' => 'La réunion des services publics',
                 'order' => 2,
                 'location' => DB::raw("ST_GeomFromText('POINT(2.3995 6.3692)', 4326)"),
-                'description' => 'La Cité Ministérielle, centre administratif de la ville.',
+                'description' => 'La réunion des services publics, centre administratif de la ville.',
                 'history' => 'La Cité Ministérielle de Cotonou regroupe les principaux ministères et institutions du Bénin, bâtie pour centraliser la gouvernance administrative moderne du pays.',
                 'created_at' => now(),
                 'updated_at' => now(),
             ],
             [
                 'environment_id' => $environmentId,
-                'name' => 'Place Étoile Rouge',
+                'name' => 'La start en Rouge',
                 'order' => 3,
                 'location' => DB::raw("ST_GeomFromText('POINT(2.3954 6.3679)', 4326)"),
-                'description' => 'La Place Étoile Rouge, un lieu emblématique de Cotonou.',
+                'description' => 'La start en Rouge, un lieu emblématique de Cotonou, qui habite le centre de la ville.',
                 'history' => 'La place de l\'Étoile Rouge est un monument historique circulaire marquant la période révolutionnaire marxiste-léniniste du Bénin sous le régime de Mathieu Kérékou.',
                 'created_at' => now(),
                 'updated_at' => now(),
@@ -100,7 +100,7 @@ class CityplaySeeder extends Seeder
 
         DB::table('enigmas')->insert([
             [
-                'location_id' => $locationIds['Place Amazon'],
+                'location_id' => $locationIds['Dame de Fer'],
                 'difficulty' => 'enfant',
                 'question_text' => 'Je suis une grande place animée, pleine de couleurs et de monde. Qui suis-je ?',
                 'question_image' => '/images/enigmas/default.jpg',
@@ -110,7 +110,7 @@ class CityplaySeeder extends Seeder
                 'updated_at' => now(),
             ],
             [
-                'location_id' => $locationIds['Cité Ministérielle'],
+                'location_id' => $locationIds['La réunion des services publics'],
                 'difficulty' => '3',
                 'question_text' => 'Mon architecture est officielle et imposante, et j’abrite des responsables du pays. Qui suis-je ?',
                 'question_image' => '/images/enigmas/default.jpg',
@@ -120,7 +120,7 @@ class CityplaySeeder extends Seeder
                 'updated_at' => now(),
             ],
             [
-                'location_id' => $locationIds['Place Étoile Rouge'],
+                'location_id' => $locationIds['La start en Rouge'],
                 'difficulty' => 'enfant',
                 'question_text' => 'Je suis une place avec une étoile et de belles devantures. Qui suis-je ?',
                 'question_image' => '/images/enigmas/default.jpg',
