@@ -48,6 +48,13 @@ const props = defineProps(['environments']);
           
           <div v-if="environments.length > 0" class="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             <div v-for="env in environments" :key="env.id" class="rounded-[2.5rem] border border-white/50 bg-white/40 backdrop-blur-md shadow-[12px_12px_24px_rgba(163,177,198,0.25),-12px_-12px_24px_#ffffff] overflow-hidden hover:shadow-inner transition-all duration-300 flex flex-col">
+              <div v-if="env.image_path">
+                <img
+                  :src="env.image_path.startsWith('http') || env.image_path.startsWith('/storage/') ? env.image_path : '/storage/' + env.image_path"
+                  :alt="env.name"
+                  class="w-full h-48 object-cover"
+                />
+              </div>
               <div class="p-6 flex-1 flex flex-col">
                 <h3 class="text-xl font-black mb-2 text-cyan-600">{{ env.name }}</h3>
                 <p class="text-slate-600 font-bold text-sm mb-4">

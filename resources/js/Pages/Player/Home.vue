@@ -30,7 +30,14 @@ const props = defineProps(['environments', 'playerTeams']);
         <div v-if="environments && environments.length > 0" class="grid gap-4 md:grid-cols-2">
           <div v-for="env in environments" :key="env.id" class="rounded-2xl border border-white/50 bg-white/20 p-5 shadow-sm flex flex-col justify-between">
             <div>
-              <h3 class="text-lg font-black text-slate-800">📍 {{ env.name }}</h3>
+              <div v-if="env.image_path" class="mb-3">
+                <img
+                  :src="env.image_path.startsWith('http') || env.image_path.startsWith('/storage/') ? env.image_path : '/storage/' + env.image_path"
+                  :alt="env.name"
+                  class="w-full h-32 object-cover rounded-xl border border-white/50 shadow-sm"
+                />
+              </div>
+              <h3 class="text-lg font-black text-slate-800"> {{ env.name }}</h3>
               <p class="text-slate-400 text-xs font-bold mt-1">
                 Mairie : <span class="text-slate-600 font-extrabold">{{ env.mairie?.name || 'Non renseigné' }}</span>
               </p>

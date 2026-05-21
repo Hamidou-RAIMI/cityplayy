@@ -121,7 +121,14 @@ function getDifficultyLabel(difficulty) {
 
           <div v-if="enigmas && enigmas.length > 0" class="space-y-4">
             <div v-for="enigma in enigmas" :key="enigma.id" class="border-b border-white/40 pb-6 mb-2 last:border-0 last:pb-0">
-              <div class="flex items-start justify-between gap-4 flex-wrap mb-3">
+              <div class="flex items-start gap-4 flex-wrap mb-3">
+                <div v-if="enigma.question_image" class="flex-shrink-0">
+                  <img
+                    :src="enigma.question_image.startsWith('http') || enigma.question_image.startsWith('/storage/') ? enigma.question_image : '/storage/' + enigma.question_image"
+                    :alt="enigma.question_text"
+                    class="w-24 h-24 object-cover rounded-xl border border-white/50 shadow-sm"
+                  />
+                </div>
                 <div class="flex-1 min-w-0">
                   <div class="flex items-center gap-3 flex-wrap">
                     <h3 class="text-lg font-bold text-slate-800">{{ enigma.question_text }}</h3>

@@ -1,7 +1,8 @@
 <script setup>
+import { ref, onMounted, onUnmounted } from 'vue';
 import { useForm, usePage } from '@inertiajs/vue3';
 import InputError from '@/Components/InputError.vue';
-import { Lock, ShieldCheck, ArrowLeft } from 'lucide-vue-next';
+import { Lock, ShieldCheck, ArrowLeft, RefreshCw } from 'lucide-vue-next';
 
 const page = usePage();
 
@@ -9,11 +10,54 @@ const form = useForm({
   code: '',
 });
 
+const initialTime = 10 * 60;
+const remainingSeconds = ref(initialTime);
+let timerInterval = null;
+
+const formattedTime = ref('10:00');
+
+function updateFormattedTime() {
+  const minutes = Math.floor(remainingSeconds.value / 60).toString().padStart(2, '0');
+  const seconds = (remainingSeconds.value % 60).toString().padStart(2, '0');
+  formattedTime.value = `${minutes}:${seconds}`;
+}
+
+function startTimer() {
+  timerInterval = setInterval(() => {
+    if (remainingSeconds.value > 0) {
+      remainingSeconds.value--;
+      updateFormattedTime();
+    } else {
+      clearInterval(timerInterval);
+    }
+  }, 1000);
+}
+
+function resendCode() {
+  remainingSeconds.value = initialTime;
+  updateFormattedTime();
+  startTimer();
+  form.post(route('two-factor.resend'), {
+    onSuccess: () => {
+    },
+  });
+}
+
 function submit() {
   form.post(route('two-factor.login'), {
     onSuccess: () => form.reset(),
   });
 }
+
+onMounted(() => {
+  startTimer();
+});
+
+onUnmounted(() => {
+  if (timerInterval) {
+    clearInterval(timerInterval);
+  }
+});
 </script>
 
 <template>
@@ -41,8 +85,20 @@ function submit() {
           <div>
             <h1 class="text-2xl font-black text-slate-800">Vérification en deux étapes</h1>
             <p class="text-sm text-slate-500 font-medium mt-2">
-              Entrez le code de vérification que vous avez reçu par email ou SMS
+              Entrez le code de vérification que vous avez reçu par email
             </p>
+          </div>
+        </div>
+
+        <!-- Minuteur -->
+        <div class="text-center">
+          <div class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-cyan-500/10 border border-cyan-200/20">
+            <svg class="w-5 h-5 text-cyan-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span class="text-sm font-black text-cyan-600">
+              {{ remainingSeconds > 0 ? `Code valide pendant : ${formattedTime}` : 'Code expiré' }}
+            </span>
           </div>
         </div>
 
@@ -64,7 +120,7 @@ function submit() {
 
           <button
             type="submit"
-            :disabled="form.processing"
+            :disabled="form.processing || remainingSeconds <= 0"
             class="w-full rounded-2xl bg-gradient-to-br from-cyan-400 to-blue-500 px-6 py-5 text-base font-extrabold text-white shadow-[2px_2px_8px_rgba(163,177,198,0.35)] hover:from-cyan-300 hover:to-blue-400 transition-all duration-300 ease-out active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2"
           >
             <ShieldCheck class="w-5 h-5" />
@@ -73,10 +129,18 @@ function submit() {
           </button>
         </form>
 
-        <!-- Info -->
-        <div class="text-center">
+        <!-- Réenvoyer le code -->
+        <div class="text-center space-y-3">
+          <button
+            v-if="remainingSeconds <= 0"
+            @click="resendCode"
+            class="inline-flex items-center gap-2 text-xs font-black uppercase tracking-wider text-cyan-600 hover:text-cyan-500 transition"
+          >
+            <RefreshCw class="w-4 h-4" />
+            Renvoyer un nouveau code
+          </button>
           <p class="text-[11px] text-slate-400 font-medium">
-            Si vous n'avez pas reçu de code, vérifiez votre boîte spam ou réessayez.
+            Si vous n'avez pas reçu de code, vérifiez votre boîte spam.
           </p>
         </div>
       </section>

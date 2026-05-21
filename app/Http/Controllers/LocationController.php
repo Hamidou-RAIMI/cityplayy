@@ -50,7 +50,7 @@ class LocationController extends Controller
 
         $imagePath = $location->image_path;
         if ($request->hasFile('image')) {
-            $imagePath = 'storage/' . $request->file('image')->store('locations', 'public');
+            $imagePath =  $request->file('image')->store('locations', 'public');
         }
 
         $location->update([
@@ -95,7 +95,7 @@ class LocationController extends Controller
             'order' => $validated['order'],
             'description' => $validated['description'],
             'history' => $validated['history'] ?? null,
-            'image_path' => $imagePath ? 'storage/' . $imagePath : null,
+            'image_path' => $imagePath,
             // Utilisation du nom exact de ta colonne : coordinates
             'location' => DB::raw("ST_GeomFromText('POINT({$validated['longitude']} {$validated['latitude']})', 4326)"),
         ]);

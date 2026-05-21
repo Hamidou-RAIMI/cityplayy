@@ -14,73 +14,86 @@ class CityplaySeeder extends Seeder
 
     public function run(): void
     {
+        // 1. Super Admin
         $superAdmin = User::forceCreate([
-            'name' => 'Super Admin',
-            'email' => 'admin@cityplay.test',
+            'name' => 'Super Admin Florence',
+            'email' => 'florenceaveolideha@gmail.com',
             'password' => Hash::make('password'),
             'role' => 'super_admin',
             'password_changed' => true,
         ]);
 
+        // 2. Mairie
         $mairie = User::forceCreate([
             'name' => 'Mairie de Cotonou',
-            'email' => 'mairie@cityplay.test',
+            'email' => 'billionstravel0@gmail.com',
             'password' => Hash::make('password'),
             'role' => 'mairie',
-            'password_changed' => true,
+            'password_changed' => false,
         ]);
 
-        $players = User::factory()->count(5)->create();
+        // 3. Joueurs (2 comptes)
+        $playerEmails = [
+            'hamraimi05@gmail.com' => 'Joueur Hamraimi',
+            'floreaveoli@gmail.com' => 'Joueur Flore',
+        ];
 
-        $players->each(function (User $player) {
-            $player->forceFill([
+        $players = [];
+        foreach ($playerEmails as $email => $name) {
+            $players[] = User::forceCreate([
+                'name' => $name,
+                'email' => $email,
+                'password' => Hash::make('password'),
                 'role' => 'joueur',
                 'password_changed' => false,
-            ])->save();
-        });
+            ]);
+        }
 
+        // 4. Environnement (ville) associé à la mairie
         $environmentId = DB::table('environments')->insertGetId([
             'name' => 'Cotonou',
             'data_retention_days' => 30,
-            'conclusion_message' => 'Bienvenue à Cotonou !',
+            'conclusion_message' => 'Félicitations ! Vous avez terminé le parcours de Cotonou !',
             'mairie_id' => $mairie->id,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
- 
-       DB::table('locations')->insert([
-    [
-        'environment_id' => $environmentId,
-        'name' => 'Place Amazon',
-        'order' => 1,
-        'location' => DB::raw("ST_GeomFromText('POINT(2.3925 6.3708)', 4326)"),
-        'description' => 'Place Amazon, un point de repère populaire à Cotonou.',
-        'history' => 'La statue de l\'Amazone à Cotonou est un monument érigé en hommage aux guerrières du Dahomey, symbole de courage, de bravoure et de patriotisme féminin béninois.',
-        'created_at' => now(),
-        'updated_at' => now(),
-    ],
-    [
-        'environment_id' => $environmentId,
-        'name' => 'Cité Ministérielle',
-        'order' => 2,
-        'location' => DB::raw("ST_GeomFromText('POINT(2.3995 6.3692)', 4326)"),
-        'description' => 'La Cité Ministérielle, centre administratif de la ville.',
-        'history' => 'La Cité Ministérielle de Cotonou regroupe les principaux ministères et institutions du Bénin, bâtie pour centraliser la gouvernance administrative moderne du pays.',
-        'created_at' => now(),
-        'updated_at' => now(),
-    ],
-    [
-        'environment_id' => $environmentId,
-        'name' => 'Place Étoile Rouge',
-        'order' => 3,
-        'location' => DB::raw("ST_GeomFromText('POINT(2.3954 6.3679)', 4326)"),
-        'description' => 'La Place Étoile Rouge, un lieu emblématique de Cotonou.',
-        'history' => 'La place de l\'Étoile Rouge est un monument historique circulaire marquant la période révolutionnaire marxiste-léniniste du Bénin sous le régime de Mathieu Kérékou.',
-        'created_at' => now(),
-        'updated_at' => now(),
-    ],
-]);
- 
+
+        // 5. Lieux pour l'environnement
+        DB::table('locations')->insert([
+            [
+                'environment_id' => $environmentId,
+                'name' => 'Place Amazon',
+                'order' => 1,
+                'location' => DB::raw("ST_GeomFromText('POINT(2.3925 6.3708)', 4326)"),
+                'description' => 'Place Amazon, un point de repère populaire à Cotonou.',
+                'history' => 'La statue de l\'Amazone à Cotonou est un monument érigé en hommage aux guerrières du Dahomey, symbole de courage, de bravoure et de patriotisme féminin béninois.',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'environment_id' => $environmentId,
+                'name' => 'Cité Ministérielle',
+                'order' => 2,
+                'location' => DB::raw("ST_GeomFromText('POINT(2.3995 6.3692)', 4326)"),
+                'description' => 'La Cité Ministérielle, centre administratif de la ville.',
+                'history' => 'La Cité Ministérielle de Cotonou regroupe les principaux ministères et institutions du Bénin, bâtie pour centraliser la gouvernance administrative moderne du pays.',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'environment_id' => $environmentId,
+                'name' => 'Place Étoile Rouge',
+                'order' => 3,
+                'location' => DB::raw("ST_GeomFromText('POINT(2.3954 6.3679)', 4326)"),
+                'description' => 'La Place Étoile Rouge, un lieu emblématique de Cotonou.',
+                'history' => 'La place de l\'Étoile Rouge est un monument historique circulaire marquant la période révolutionnaire marxiste-léniniste du Bénin sous le régime de Mathieu Kérékou.',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+        ]);
+
+        // 6. Énigmes pour chaque lieu
         $locationIds = DB::table('locations')
             ->where('environment_id', $environmentId)
             ->pluck('id', 'name');
@@ -90,18 +103,19 @@ class CityplaySeeder extends Seeder
                 'location_id' => $locationIds['Place Amazon'],
                 'difficulty' => 'enfant',
                 'question_text' => 'Je suis une grande place animée, pleine de couleurs et de monde. Qui suis-je ?',
-                'question_image' => 'images/enigmas/amazon_enfant.jpg',
+                'question_image' => '/images/enigmas/default.jpg',
                 'hint_text' => 'Regarde les stands et les passants qui se promènent.',
+                'hints' => json_encode(['Regarde les couleurs', 'C\'est un lieu animé']),
                 'created_at' => now(),
                 'updated_at' => now(),
             ],
-         
-  [
+            [
                 'location_id' => $locationIds['Cité Ministérielle'],
                 'difficulty' => '3',
                 'question_text' => 'Mon architecture est officielle et imposante, et j’abrite des responsables du pays. Qui suis-je ?',
-                'question_image' => 'images/enigmas/cite_3.jpg',
+                'question_image' => '/images/enigmas/default.jpg',
                 'hint_text' => 'Cherche le siège des ministères.',
+                'hints' => json_encode(['Architecture officielle', 'Responsables du pays']),
                 'created_at' => now(),
                 'updated_at' => now(),
             ],
@@ -109,12 +123,12 @@ class CityplaySeeder extends Seeder
                 'location_id' => $locationIds['Place Étoile Rouge'],
                 'difficulty' => 'enfant',
                 'question_text' => 'Je suis une place avec une étoile et de belles devantures. Qui suis-je ?',
-                'question_image' => 'images/enigmas/etoile_enfant.jpg',
+                'question_image' => '/images/enigmas/default.jpg',
                 'hint_text' => 'Pense à une célèbre étoile rouge.',
+                'hints' => json_encode(['Une étoile', 'Belles devantures']),
                 'created_at' => now(),
                 'updated_at' => now(),
             ],
-     
         ]);
     }
 }

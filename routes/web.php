@@ -17,6 +17,15 @@ use Inertia\Inertia;
 Route::get('/', [PublicController::class, 'index'])->name('public.index');
 Route::get('/ville/{id}', [PublicController::class, 'showCity'])->name('public.city.show');
 
+// Servir les fichiers de storage sans lien symbolique
+Route::get('/storage/{path}', function ($path) {
+    $fullPath = storage_path('app/public/' . $path);
+    if (!file_exists($fullPath)) {
+        abort(404);
+    }
+    return response()->file($fullPath);
+})->where('path', '.*');
+
 // -------------------------------------------------------------
 // ESPACE JOUEUR (Protégé par le rôle joueur)
 // -------------------------------------------------------------

@@ -34,6 +34,13 @@ const props = defineProps(['environment']);
 
       <main class="max-w-6xl mx-auto px-4 py-12">
         <section class="mb-12">
+          <div v-if="environment.image_path" class="mb-6">
+            <img
+              :src="environment.image_path.startsWith('http') || environment.image_path.startsWith('/storage/') ? environment.image_path : '/storage/' + environment.image_path"
+              :alt="environment.name"
+              class="w-full h-64 object-cover rounded-[2.5rem] border border-white/50 shadow-xl"
+            />
+          </div>
           <h1 class="text-4xl font-black mb-4 text-slate-800">{{ environment.name }}</h1>
           <p class="text-xl text-slate-600 font-bold">
             Mairie : {{ environment.mairie?.name || 'Non renseigné' }}
@@ -50,10 +57,21 @@ const props = defineProps(['environment']);
           
           <div v-if="environment.locations && environment.locations.length > 0" class="space-y-4">
             <div v-for="loc in environment.locations" :key="loc.id" class="rounded-2xl border border-white/50 bg-white/50 shadow-sm p-6 hover:shadow-inner transition-all">
-              <h3 class="text-xl font-bold text-slate-800 mb-2">{{ loc.name }}</h3>
-              <p v-if="loc.description" class="text-slate-500 text-sm mb-4 font-medium">
-                {{ loc.description }}
-              </p>
+              <div class="flex items-start gap-4">
+                <div v-if="loc.image_path" class="flex-shrink-0">
+                  <img
+                    :src="loc.image_path.startsWith('http') ? loc.image_path : '/storage/' + loc.image_path"
+                    :alt="loc.name"
+                    class="w-24 h-24 object-cover rounded-xl border border-white/50 shadow-sm"
+                  />
+                </div>
+                <div class="flex-1 min-w-0">
+                  <h3 class="text-xl font-bold text-slate-800 mb-2">{{ loc.name }}</h3>
+                  <p v-if="loc.description" class="text-slate-500 text-sm mb-4 font-medium">
+                    {{ loc.description }}
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
         </section>

@@ -39,6 +39,8 @@ Route::middleware('guest')->group(function () {
         ->name('two-factor.login');
     Route::post('two-factor-challenge', [AuthenticatedSessionController::class, 'handleTwoFactorChallenge'])
         ->name('two-factor.login.post');
+    Route::post('two-factor-resend', [AuthenticatedSessionController::class, 'resendTwoFactorCode'])
+        ->name('two-factor.resend');
 });
 
 Route::middleware(['auth', '2fa.verified'])->group(function () {

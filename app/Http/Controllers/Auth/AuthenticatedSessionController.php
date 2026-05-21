@@ -7,6 +7,7 @@ use App\Http\Requests\Auth\LoginRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -117,6 +118,34 @@ class AuthenticatedSessionController extends Controller
 
         return redirect()->intended(route($redirectRoute, absolute: false))
             ->with('success', "Connexion réussie ! Bienvenue {$user->name} !");
+    }
+
+    /**
+     * Resend the two-factor authentication code.
+     */
+    public function resendTwoFactorCode(Request $request): RedirectResponse
+    {
+        $userId = $request->session()->get('2fa:user_id');
+        
+        if (!$userId) {
+            return redirect()->route('login');
+        }
+
+        $user = \App\Models\User::find($userId);
+        if (!$user) {
+            return redirect()->route('login');
+        }
+
+        // Générer un nouveau code 2FA
+        $code = str_pad(rand(0, 999999), 6, '0', STR_PAD_LEFT);
+        $user->two_factor_code = $code;
+        $user->two_factor_expires_at = now()->addMinutes(10);
+        $user->save();
+
+        // Envoyer le code par email
+        $user->notify(new \App\Notifications\TwoFactorCode($code));
+
+        return back()->with('status', 'Un nouveau code de vérification a été envoyé !');
     }
 
     /**

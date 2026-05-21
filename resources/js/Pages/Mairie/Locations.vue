@@ -60,17 +60,26 @@ function closeDeleteConfirm() {
               :key="loc.id"
               class="flex items-start justify-between gap-4 bg-white/20 p-5 rounded-2xl border border-white/40 shadow-[inset_1px_1px_4px_rgba(163,177,198,0.1),-1px_-1px_4px_#ffffff] hover:bg-white/30 transition"
             >
-              <div class="flex-1 min-w-0">
-                <h3 class="text-lg font-bold text-slate-800">{{ loc.name }}</h3>
-                <p class="text-sm text-slate-500 mt-1">
-                  Environnement : {{ loc.environment?.name || 'Non affecté' }}
-                </p>
-                <p v-if="loc.description" class="text-sm text-slate-600 mt-2">
-                  {{ loc.description }}
-                </p>
-                <p class="text-xs text-slate-400 mt-1">
-                  {{ new Date(loc.created_at).toLocaleDateString('fr-FR') }}
-                </p>
+              <div class="flex items-start gap-4 flex-1 min-w-0">
+                <div v-if="loc.image_path" class="flex-shrink-0">
+                  <img
+                    :src="loc.image_path.startsWith('http') || loc.image_path.startsWith('/storage/') ? loc.image_path : '/storage/' + loc.image_path"
+                    :alt="loc.name"
+                    class="w-24 h-24 object-cover rounded-xl border border-white/50 shadow-sm"
+                  />
+                </div>
+                <div class="flex-1 min-w-0">
+                  <h3 class="text-lg font-bold text-slate-800">{{ loc.name }}</h3>
+                  <p class="text-sm text-slate-500 mt-1">
+                    Environnement : {{ loc.environment?.name || 'Non affecté' }}
+                  </p>
+                  <p v-if="loc.description" class="text-sm text-slate-600 mt-2">
+                    {{ loc.description }}
+                  </p>
+                  <p class="text-xs text-slate-400 mt-1">
+                    {{ new Date(loc.created_at).toLocaleDateString('fr-FR') }}
+                  </p>
+                </div>
               </div>
               <div class="flex items-center gap-2 flex-shrink-0">
                 <Link
