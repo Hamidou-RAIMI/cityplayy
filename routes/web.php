@@ -66,6 +66,8 @@ Route::middleware(['auth', '2fa.verified', 'check.role:joueur'])->group(function
     Route::post('/api/game/start', [GameController::class, 'startGame'])->name('game.start');
     Route::post('/api/game/verify', [GameController::class, 'checkPosition'])->name('game.verify');
     Route::post('/api/game/end', [GameController::class, 'pauseOrTerminate'])->name('game.end');
+    Route::get('/api/game/session/{id}/status', [GameController::class, 'getSessionStatus'])->name('game.status');
+    Route::post('/api/game/action', [GameController::class, 'handleFailureOption'])->name('game.action');
     
     // Routes pour le jeu en équipe (Session Web)
     Route::post('/api/team/create', [TeamController::class, 'store'])->name('team.create');

@@ -150,7 +150,7 @@ import { Globe, MapPin, Puzzle, Users, Rocket } from 'lucide-vue-next';
         <!-- Section CTA (Call To Action) -->
         <section class="text-center space-y-6">
           <Link 
-            href="/login" 
+            href="/index" 
             class="inline-flex items-center gap-3 bg-gradient-to-br from-cyan-400 via-blue-500 to-indigo-600 px-10 py-5 text-sm font-black uppercase tracking-widest rounded-2xl hover:from-cyan-300 hover:to-indigo-500 active:scale-95 transition-all duration-300 shadow-[4px_4px_15px_rgba(163,177,198,0.3)] border border-white/30 text-white"
           >
             <span>Commencer l'aventure</span>

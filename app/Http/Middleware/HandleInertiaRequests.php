@@ -32,7 +32,17 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'auth' => [
-                'user' => $request->user(),
+                'user' => $request->user() ? array_merge($request->user()->toArray(), [
+                    'total_points' => (int)\Illuminate\Support\Facades\DB::table('enigma_user')
+                        ->where('user_id', $request->user()->id)
+                        ->sum('points')
+                ]) : null,
+            ],
+            'flash' => [
+                'success' => fn () => $request->session()->get('success'),
+                'error' => fn () => $request->session()->get('error'),
+                'warning' => fn () => $request->session()->get('warning'),
+                'info' => fn () => $request->session()->get('info'),
             ],
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),

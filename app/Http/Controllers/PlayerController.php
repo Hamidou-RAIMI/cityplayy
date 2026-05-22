@@ -30,7 +30,13 @@ class PlayerController extends Controller
         
         $resolvedCount = \Illuminate\Support\Facades\DB::table('enigma_user')
             ->where('user_id', $player->id)
+            ->whereNotNull('solved_at')
+            ->where('points', '>', 0)
             ->count();
+
+        $totalPoints = \Illuminate\Support\Facades\DB::table('enigma_user')
+            ->where('user_id', $player->id)
+            ->sum('points');
             
         $citiesExploredCount = \Illuminate\Support\Facades\DB::table('game_sessions')
             ->where('user_id', $player->id)
@@ -56,7 +62,8 @@ class PlayerController extends Controller
             'citiesExplored' => (int)$citiesExploredCount,
             'puzzlesSolved' => (int)$resolvedCount,
             'abandonedCount' => (int)$abandonedCount,
-            'activeChallenges' => (int)$activeChallengesCount
+            'activeChallenges' => (int)$activeChallengesCount,
+            'totalPoints' => (int)$totalPoints
         ]);
     }
 

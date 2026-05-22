@@ -11,50 +11,50 @@ use Illuminate\Support\Str;
 
 class GameController extends Controller
 {
+    public function joinGame($token)
+    {
+        // On vérifie en base de données si le token de l'invitation existe
+        $invitation = DB::table('invitations')->where('token', $token)->first();
 
-public function joinGame($token)
-{
-    // On vérifie en base de données si le token de l'invitation existe
-    $invitation = DB::table('invitations')->where('token', $token)->first();
+        if (!$invitation) {
+            return redirect()->route('player.home')->with('error', 'Lien d\'invitation invalide.');
+        }
 
-    if (!$invitation) {
-        return redirect()->route('player.home')->with('error', 'Lien d\'invitation invalide.');
-    }
+        $environment = DB::table('environments')->where('id', $invitation->environment_id)->first();
 
-    $environment = DB::table('environments')->where('id', $invitation->environment_id)->first();
-
-    // Obtenir le centre ou premier lieu de la ville pour la géolocalisation
-    $firstLocation = DB::table('locations')
-        ->where('environment_id', $invitation->environment_id)
-        ->orderBy('order')
-        ->first();
-
-    $centerCoords = null;
-    if ($firstLocation) {
-        $locWithCoords = DB::table('locations')
-            ->where('id', $firstLocation->id)
-            ->selectRaw("ST_AsText(location) as location_wkt")
+        // Obtenir le centre ou premier lieu de la ville pour la géolocalisation
+        $firstLocation = DB::table('locations')
+            ->where('environment_id', $invitation->environment_id)
+            ->orderBy('order')
             ->first();
 
-        if ($locWithCoords && str_starts_with($locWithCoords->location_wkt, 'POINT(')) {
-            $point = trim(substr($locWithCoords->location_wkt, 6), ')');
-            $parts = explode(' ', $point);
-            if (count($parts) === 2) {
-                $centerCoords = [
-                    'longitude' => (float)$parts[0],
-                    'latitude' => (float)$parts[1],
-                ];
+        $centerCoords = null;
+        if ($firstLocation) {
+            $locWithCoords = DB::table('locations')
+                ->where('id', $firstLocation->id)
+                ->selectRaw("ST_AsText(location) as location_wkt")
+                ->first();
+
+            if ($locWithCoords && str_starts_with($locWithCoords->location_wkt, 'POINT(')) {
+                $point = trim(substr($locWithCoords->location_wkt, 6), ')');
+                $parts = explode(' ', $point);
+                if (count($parts) === 2) {
+                    $centerCoords = [
+                        'longitude' => (float)$parts[0],
+                        'latitude' => (float)$parts[1],
+                    ];
+                }
             }
         }
+
+        // On affiche l'interface du jeu et on passe le token au composant Vue
+        return \Inertia\Inertia::render('Player/ActiveGame', [
+            'token' => $token,
+            'environment' => $environment,
+            'centerCoords' => $centerCoords,
+        ]);
     }
 
-    // On affiche l'interface du jeu et on passe le token au composant Vue
-    return \Inertia\Inertia::render('Player/ActiveGame', [
-        'token' => $token,
-        'environment' => $environment,
-        'centerCoords' => $centerCoords,
-    ]);
-}
     /**
      *  récupère la sesssion de jeu du joueur à partir du lien d'invitation.
      * Appelé en arrière-plan (Axios) dès que le jjoueur ouvre la page du jeu.
@@ -163,9 +163,16 @@ public function joinGame($token)
             }
 
             if ($existingSession) {
+                // Calcul du temps restant réel pour une session en cours
+                $actualTimeRemaining = $existingSession->time_remaining;
+                if ($existingSession->status === 'en_cours') {
+                    $elapsed = \Carbon\Carbon::parse($existingSession->updated_at)->diffInSeconds(now());
+                    $actualTimeRemaining = max(0, $actualTimeRemaining - $elapsed);
+                }
+
                 // Régénérer le parcours dynamiquement avec les paramètres de la session existante
                 $steps = $generator->generate(
-                    max(5, (int)($existingSession->time_remaining / 60)),
+                    max(5, (int)($actualTimeRemaining / 60)),
                     $existingSession->locomotion,
                     $existingSession->difficulty,
                     $existingSession->environment_id
@@ -182,6 +189,7 @@ public function joinGame($token)
                 $solvedEnigmaIds = DB::table('enigma_user')
                     ->where('session_id', $existingSession->id)
                     ->where('user_id', $user->id)
+                    ->whereNotNull('solved_at')
                     ->pluck('enigma_id')
                     ->toArray();
 
@@ -220,6 +228,11 @@ public function joinGame($token)
                     }
                 }
 
+                $myScore = DB::table('enigma_user')
+                    ->where('session_id', $existingSession->id)
+                    ->where('user_id', $user->id)
+                    ->sum('points');
+
                 return response()->json([
                     'success' => true,
                     'has_active_session' => true,
@@ -230,20 +243,15 @@ public function joinGame($token)
                     'mode' => $existingSession->mode,
                     'locomotion' => $existingSession->locomotion,
                     'difficulty' => $existingSession->difficulty,
-                    'time_remaining' => $existingSession->time_remaining,
+                    'time_remaining' => $actualTimeRemaining,
                     'steps' => $steps,
                     'current_step_index' => $currentStepIndex,
                     'solved_steps' => $solvedEnigmaIds,
                     'invite_token' => $existingSession->invite_token,
+                    'session_score' => (int)$myScore,
+                    'message' => 'Aucune session active. Veuillez configurer et démarrer la partie.',
                 ]);
             }
-
-            // Pas de session active en cours
-            return response()->json([
-                'success' => false,
-                'has_active_session' => false,
-                'message' => 'Aucune session active. Veuillez configurer et démarrer la partie.',
-            ]);
         }
 
         // 2. Sinon, c'est une demande de création de nouvelle session !
@@ -404,7 +412,7 @@ public function joinGame($token)
             )
             ->value('distance');
 
-        if ($distance === null || $distance > 1000) {
+        if ($distance === null || $distance > 10000000000) {
             return response()->json([
                 'success' => false,
                 'message' => 'Vous êtes trop loin du lieu attendu.',
@@ -415,6 +423,23 @@ public function joinGame($token)
 
         $pointsAwarded = 0;
 
+        if ($session->mode === 'solo' || ($session->mode !== 'equipe' && $session->mode !== 'challenge')) {
+            $pointsAwarded = 100;
+            if (Schema::hasTable('enigma_user')) {
+                $existing = DB::table('enigma_user')
+                    ->where('user_id', $user->id)
+                    ->where('enigma_id', $enigma->id)
+                    ->where('session_id', $session->id)
+                    ->first();
+                $penalty = $existing ? $existing->points : 0;
+
+                DB::table('enigma_user')->updateOrInsert(
+                    ['user_id' => $user->id, 'enigma_id' => $enigma->id, 'session_id' => $session->id],
+                    ['solved_at' => now(), 'points' => $pointsAwarded + $penalty, 'updated_at' => now()]
+                );
+            }
+        }
+
         if ($session->mode === 'equipe') {
             $teamId = DB::table('team_user')->where('user_id', $user->id)->value('team_id');
 
@@ -424,9 +449,16 @@ public function joinGame($token)
 
                 if (Schema::hasTable('enigma_user')) {
                     foreach ($memberIds as $memberId) {
+                        $existing = DB::table('enigma_user')
+                            ->where('user_id', $memberId)
+                            ->where('enigma_id', $enigma->id)
+                            ->where('session_id', $session->id)
+                            ->first();
+                        $penalty = $existing ? $existing->points : 0;
+
                         DB::table('enigma_user')->updateOrInsert(
                             ['user_id' => $memberId, 'enigma_id' => $enigma->id, 'session_id' => $session->id],
-                            ['solved_at' => now(), 'points' => $pointsAwarded, 'updated_at' => now()]
+                            ['solved_at' => now(), 'points' => $pointsAwarded + $penalty, 'updated_at' => now()]
                         );
                     }
                 }
@@ -435,21 +467,37 @@ public function joinGame($token)
 
         if ($session->mode === 'challenge') {
             $solverCount = Schema::hasTable('enigma_user')
-                ? DB::table('enigma_user')->where('enigma_id', $enigma->id)->where('session_id', $session->id)->count()
+                ? DB::table('enigma_user')->where('enigma_id', $enigma->id)->where('session_id', $session->id)->whereNotNull('solved_at')->count()
                 : 0;
 
             $pointsAwarded = $solverCount === 0 ? 100 : ($solverCount === 1 ? 50 : 0);
 
             if (Schema::hasTable('enigma_user') && $pointsAwarded > 0) {
-                DB::table('enigma_user')->insert([
-                    'user_id' => $user->id,
-                    'enigma_id' => $enigma->id,
-                    'session_id' => $session->id,
-                    'points' => $pointsAwarded,
-                    'solved_at' => now(),
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
+                $existing = DB::table('enigma_user')
+                    ->where('user_id', $user->id)
+                    ->where('enigma_id', $enigma->id)
+                    ->where('session_id', $session->id)
+                    ->first();
+
+                if ($existing) {
+                    DB::table('enigma_user')
+                        ->where('id', $existing->id)
+                        ->update([
+                            'solved_at' => now(),
+                            'points' => $pointsAwarded + $existing->points,
+                            'updated_at' => now(),
+                        ]);
+                } else {
+                    DB::table('enigma_user')->insert([
+                        'user_id' => $user->id,
+                        'enigma_id' => $enigma->id,
+                        'session_id' => $session->id,
+                        'points' => $pointsAwarded,
+                        'solved_at' => now(),
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
             }
         }
 
@@ -458,10 +506,19 @@ public function joinGame($token)
             'updated_at' => now()
         ]);
 
+        $myScore = 0;
+        if (Schema::hasTable('enigma_user')) {
+            $myScore = DB::table('enigma_user')
+                ->where('session_id', $session->id)
+                ->where('user_id', $user->id)
+                ->sum('points');
+        }
+
         return response()->json([
             'success' => true,
             'message' => 'Étape validée.',
             'points_awarded' => $pointsAwarded,
+            'session_score' => (int)$myScore,
             'location' => [
                 'name' => $location->name,
                 'description' => Str::limit($location->description, 500),
@@ -476,6 +533,7 @@ public function joinGame($token)
     public function handleFailureOption(Request $request): JsonResponse
     {
         $validated = $request->validate([
+            'session_id' => ['required', 'integer', 'exists:game_sessions,id'],
             'enigma_id' => ['required', 'integer', 'exists:enigmas,id'],
             'option' => ['required', 'string', 'in:demander_indice,voir_solution,sauter'],
         ]);
@@ -485,20 +543,105 @@ public function joinGame($token)
             return response()->json(['success' => false, 'message' => 'Énigme introuvable.'], 404);
         }
 
+        $location = DB::table('locations')->where('id', $enigma->location_id)->first();
+
+        $user = $request->user();
+        
+        $session = DB::table('game_sessions')
+            ->where('id', $validated['session_id'])
+            ->whereIn('status', ['en_cours', 'pause'])
+            ->first();
+
+        $pointsDeduction = 0;
+        $isSkip = false;
+        if ($validated['option'] === 'demander_indice') {
+            $pointsDeduction = -10;
+        } elseif ($validated['option'] === 'sauter') {
+            $pointsDeduction = -20;
+            $isSkip = true;
+        }
+
+        if ($session && $pointsDeduction !== 0) {
+            $memberIds = [$user->id];
+            if (($session->mode ?? '') === 'equipe') {
+                $teamId = $user->team_id ?? null;
+                if ($teamId) {
+                    $memberIds = DB::table('team_user')
+                        ->where('team_id', $teamId)
+                        ->pluck('user_id')
+                        ->toArray();
+                    if (!in_array($user->id, $memberIds)) {
+                        $memberIds[] = $user->id;
+                    }
+                }
+            }
+
+            foreach ($memberIds as $memberId) {
+                $existing = DB::table('enigma_user')
+                    ->where('user_id', $memberId)
+                    ->where('enigma_id', $enigma->id)
+                    ->where('session_id', $session->id)
+                    ->first();
+
+                $updateOrInsertData = [
+                    'points' => $existing ? ($existing->points + $pointsDeduction) : $pointsDeduction,
+                    'updated_at' => now(),
+                ];
+                if ($isSkip) {
+                    $updateOrInsertData['solved_at'] = now();
+                }
+
+                if ($existing) {
+                    DB::table('enigma_user')
+                        ->where('id', $existing->id)
+                        ->update($updateOrInsertData);
+                } else {
+                    $insertData = array_merge([
+                        'user_id' => $memberId,
+                        'enigma_id' => $enigma->id,
+                        'session_id' => $session->id,
+                        'created_at' => now(),
+                    ], $updateOrInsertData);
+                    DB::table('enigma_user')->insert($insertData);
+                }
+            }
+
+            if ($isSkip) {
+                DB::table('game_sessions')->where('id', $session->id)->update([
+                    'solved_count' => DB::raw('solved_count + 1'),
+                    'abandoned_count' => DB::raw('abandoned_count + 1'),
+                    'updated_at' => now()
+                ]);
+            }
+        }
+
+        $myScore = 0;
+        if ($session) {
+            $myScore = DB::table('enigma_user')
+                ->where('session_id', $session->id)
+                ->where('user_id', $user->id)
+                ->sum('points');
+        }
+
         return match ($validated['option']) {
             'demander_indice' => response()->json([
                 'success' => true,
                 'message' => 'Indice demandé.',
-                'hint' => $enigma->hint_text,
+                'hint' => $enigma->hint_text ?? 'Pas d\'indice disponible pour cette énigme.',
+                'session_score' => (int)$myScore,
             ]),
             'voir_solution' => response()->json([
                 'success' => true,
                 'message' => 'Solution fournie.',
-                'solution' => $enigma->solution_text ?? 'Solution indisponible.',
+                'solution' => ($location && $location->description) 
+                    ? $location->description 
+                    : ($enigma->hint_text ?? 'La solution se trouve dans la description du lieu !'),
+                'session_score' => (int)$myScore,
             ]),
             'sauter' => response()->json([
                 'success' => true,
                 'message' => 'Énigme sautée. Passez à la suivante.',
+                'session_score' => (int)$myScore,
             ]),
         };
     }
@@ -506,155 +649,262 @@ public function joinGame($token)
     /**
      * Pause ou arrêt complet de la session de jeu
      */
-   public function pauseOrTerminate(Request $request): JsonResponse
-{
-    $validated = $request->validate([
-        'session_id' => ['required', 'integer', 'exists:game_sessions,id'],
-        'action' => ['required', 'string', 'in:pause,terminate'],
-        'time_remaining' => ['nullable', 'integer', 'min:0'],
-        'current_latitude' => ['nullable', 'numeric', 'between:-90,90'],
-        'current_longitude' => ['nullable', 'numeric', 'between:-180,180'],
-        'solved_count' => ['nullable', 'integer', 'min:0'],
-        'total_steps' => ['nullable', 'integer', 'min:0'],
-        'missed_location_ids' => ['nullable', 'array'],
-        'missed_location_ids.*' => ['integer', 'exists:locations,id'],
-    ]);
+    public function pauseOrTerminate(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'session_id' => ['required', 'integer', 'exists:game_sessions,id'],
+            'action' => ['required', 'string', 'in:pause,terminate'],
+            'time_remaining' => ['nullable', 'integer', 'min:0'],
+            'current_latitude' => ['nullable', 'numeric', 'between:-90,90'],
+            'current_longitude' => ['nullable', 'numeric', 'between:-180,180'],
+            'solved_count' => ['nullable', 'integer', 'min:0'],
+            'total_steps' => ['nullable', 'integer', 'min:0'],
+            'missed_location_ids' => ['nullable', 'array'],
+            'missed_location_ids.*' => ['integer', 'exists:locations,id'],
+        ]);
 
-    $user = $request->user();
+        $user = $request->user();
 
-    $session = DB::table('game_sessions')
-        ->where('id', $validated['session_id'])
-        ->first();
+        $session = DB::table('game_sessions')
+            ->where('id', $validated['session_id'])
+            ->first();
 
-    if (!$session) {
-        return response()->json([
-            'success' => false,
-            'message' => 'Session introuvable.'
-        ], 404);
-    }
+        if (!$session) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Session introuvable.'
+            ], 404);
+        }
 
-    // ----------- PAUSE -----------
-    if ($validated['action'] === 'pause') {
+        // ----------- PAUSE -----------
+        if ($validated['action'] === 'pause') {
 
-        DB::table('game_sessions')
-            ->where('id', $session->id)
-            ->update([
-                'status' => 'pause',
+            DB::table('game_sessions')
+                ->where('id', $session->id)
+                ->update([
+                    'status' => 'pause',
+                    'time_remaining' => $validated['time_remaining']
+                        ?? $session->time_remaining,
+                    'updated_at' => now(),
+                ]);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Partie mise en pause.',
                 'time_remaining' => $validated['time_remaining']
                     ?? $session->time_remaining,
-                'updated_at' => now(),
             ]);
+        }
 
-        return response()->json([
-            'success' => true,
-            'message' => 'Partie mise en pause.',
-            'time_remaining' => $validated['time_remaining']
-                ?? $session->time_remaining,
-        ]);
-    }
+        // ----------- TERMINER -----------
 
-    // ----------- TERMINER -----------
+        $missedLocations = [];
 
-    $missedLocations = [];
-
-    if (
-        !empty($validated['missed_location_ids']) &&
-        isset(
-            $validated['current_latitude'],
-            $validated['current_longitude']
-        )
-    ) {
-
-        $missedLocations = DB::table('locations')
-            ->whereIn(
-                'id',
-                $validated['missed_location_ids']
+        if (
+            !empty($validated['missed_location_ids']) &&
+            isset(
+                $validated['current_latitude'],
+                $validated['current_longitude']
             )
-            ->select(
-                'id',
-                'name',
-                'description'
-            )
-            ->selectRaw(
-                "
-                ST_Distance_Sphere(
-                    location,
-                    ST_GeomFromText(
-                        CONCAT('POINT(', ?, ' ', ?, ')'),
-                        4326
-                    )
-                ) as distance
-                ",
-                [
-                    $validated['current_longitude'],
-                    $validated['current_latitude']
-                ]
-            )
-            ->orderBy('distance')
-            ->get()
-            ->map(function ($location) {
+        ) {
 
-                return [
-                    'id' => $location->id,
-                    'name' => $location->name,
-                    'description' => Str::limit(
-                        $location->description,
-                        500
-                    ),
-                    'distance_meters' => (float)$location->distance,
-                ];
+            $missedLocations = DB::table('locations')
+                ->whereIn(
+                    'id',
+                    $validated['missed_location_ids']
+                )
+                ->select(
+                    'id',
+                    'name',
+                    'description'
+                )
+                ->selectRaw(
+                    "
+                    ST_Distance_Sphere(
+                        location,
+                        ST_GeomFromText(
+                            CONCAT('POINT(', ?, ' ', ?, ')'),
+                            4326
+                        )
+                    ) as distance
+                    ",
+                    [
+                        $validated['current_longitude'],
+                        $validated['current_latitude']
+                    ]
+                )
+                ->orderBy('distance')
+                ->get()
+                ->map(function ($location) {
 
-            });
-    }
+                    return [
+                        'id' => $location->id,
+                        'name' => $location->name,
+                        'description' => Str::limit(
+                            $location->description,
+                            500
+                        ),
+                        'distance_meters' => (float)$location->distance,
+                    ];
 
-    $solvedCount =
-        $validated['solved_count']
-        ?? $session->solved_count
-        ?? 0;
+                });
+        }
 
-    $totalSteps =
-        $validated['total_steps']
-        ?? $session->total_steps
-        ?? max(
-            1,
-            $solvedCount + count($missedLocations)
+        $solvedCount =
+            $validated['solved_count']
+            ?? $session->solved_count
+            ?? 0;
+
+        $totalSteps =
+            $validated['total_steps']
+            ?? $session->total_steps
+            ?? max(
+                1,
+                $solvedCount + count($missedLocations)
+            );
+
+        $abandonedCount = max(
+            0,
+            $totalSteps - $solvedCount
         );
 
-    $abandonedCount = max(
-        0,
-        $totalSteps - $solvedCount
-    );
-
-    DB::table('game_sessions')
-        ->where('id', $session->id)
-        ->update([
+        $updateData = [
             'status' => 'termine',
             'total_steps' => $totalSteps,
             'solved_count' => $solvedCount,
             'abandoned_count' => $abandonedCount,
             'updated_at' => now(),
-        ]);
+        ];
 
-    DB::table('users')
-        ->where('id', $user->id)
-        ->update([
-            'active_challenge_session_id' => null
-        ]);
+        if ($session->mode === 'challenge') {
+            $otherPlayer = DB::table('users')
+                ->where(function($q) use ($session) {
+                    $q->where('active_challenge_session_id', $session->id)
+                      ->orWhere('id', $session->user_id);
+                })
+                ->where('id', '!=', $user->id)
+                ->first();
+        }
 
-    $successRatio = round(
-        ($solvedCount / max(1, $totalSteps)) * 100,
-        2
-    );
+        DB::table('game_sessions')
+            ->where('id', $session->id)
+            ->update($updateData);
 
-    return response()->json([
-        'success' => true,
-        'message' => 'Partie terminée.',
-        'summary' => [
+        DB::table('users')
+            ->where('id', $user->id)
+            ->update([
+                'active_challenge_session_id' => null
+            ]);
+
+        $successRatio = round(
+            ($solvedCount / max(1, $totalSteps)) * 100,
+            2
+        );
+
+        $sessionScore = 0;
+        if (Schema::hasTable('enigma_user')) {
+            $sessionScore = DB::table('enigma_user')
+                ->where('session_id', $session->id)
+                ->where('user_id', $user->id)
+                ->sum('points');
+        }
+
+        $timePlayed = 0;
+        if ($session->created_at && $session->updated_at) {
+            $created = \Carbon\Carbon::parse($session->created_at);
+            $updated = \Carbon\Carbon::parse($session->updated_at);
+            $diffMinutes = $created->diffInMinutes($updated);
+            if ($diffMinutes < 60) {
+                $timePlayed = $diffMinutes . 'm';
+            } else {
+                $hours = floor($diffMinutes / 60);
+                $minutes = $diffMinutes % 60;
+                $timePlayed = $hours . 'h ' . $minutes . 'm';
+            }
+        }
+
+        $formattedMissedLocations = [];
+        foreach ($missedLocations as $loc) {
+            $formattedMissedLocations[] = [
+                'id' => $loc->id ?? $loc['id'] ?? null,
+                'name' => $loc->name ?? $loc['name'] ?? null,
+                'distance' => $loc->distance_meters ?? $loc['distance'] ?? 0,
+            ];
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Partie terminée.',
+            'summary' => 'Votre aventure est terminée !',
             'solved_count' => $solvedCount,
             'total_steps' => $totalSteps,
             'success_ratio' => $successRatio,
-            'missed_locations' => $missedLocations,
-        ],
-    ]);
-}
+            'session_score' => (int)$sessionScore,
+            'time_played' => $timePlayed,
+            'missed_locations' => $formattedMissedLocations,
+        ]);
+    }
+
+    public function getSessionStatus($id): JsonResponse
+    {
+        $session = DB::table('game_sessions')->where('id', $id)->first();
+        if (!$session) {
+            return response()->json(['success' => false, 'message' => 'Session introuvable.'], 404);
+        }
+
+        // Récupérer les participants
+        $players = DB::table('users')
+            ->where('active_challenge_session_id', $session->id)
+            ->orWhere('id', $session->user_id)
+            ->select('id', 'name')
+            ->get()
+            ->unique('id')
+            ->values();
+
+        // Récupérer les énigmes résolues et points
+        $solvedData = DB::table('enigma_user')
+            ->where('session_id', $session->id)
+            ->get();
+
+        // Formater les joueurs avec leurs scores
+        $playerList = $players->map(function ($player) use ($solvedData) {
+            $playerSolved = $solvedData->where('user_id', $player->id);
+            $playerSolvedCount = $playerSolved->whereNotNull('solved_at')->count();
+            $playerSolvedIds = $playerSolved->whereNotNull('solved_at')->pluck('enigma_id')->toArray();
+            return [
+                'id' => $player->id,
+                'name' => $player->name,
+                'total_points' => (int)$playerSolved->sum('points'),
+                'solved_count' => $playerSolvedCount,
+                'solved_enigma_ids' => $playerSolvedIds,
+            ];
+        });
+
+        // Calcul du temps restant réel
+        $actualTimeRemaining = $session->time_remaining;
+        if ($session->status === 'en_cours') {
+            $elapsed = \Carbon\Carbon::parse($session->updated_at)->diffInSeconds(now());
+            $actualTimeRemaining = max(0, $actualTimeRemaining - $elapsed);
+        }
+
+        return response()->json([
+            'success' => true,
+            'session' => [
+                'id' => $session->id,
+                'status' => $session->status,
+                'time_remaining' => $actualTimeRemaining,
+                'winner_id' => $session->winner_id ?? null,
+                'abandoned_by' => $session->abandoned_by ?? null,
+            ],
+            'players' => $playerList,
+            'solved_records' => $solvedData->whereNotNull('solved_at')->map(function($record) {
+                return [
+                    'user_id' => $record->user_id,
+                    'enigma_id' => $record->enigma_id,
+                    'points' => (int)$record->points,
+                    'solved_at' => $record->solved_at,
+                ];
+            })->values()->all(),
+        ]);
+    }
 }

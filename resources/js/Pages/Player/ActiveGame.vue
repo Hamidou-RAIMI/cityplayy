@@ -1,5 +1,6 @@
 <script setup>
-import { computed, ref, onMounted } from 'vue';
+import { computed, ref, onMounted, onUnmounted } from 'vue';
+import { usePage } from '@inertiajs/vue3';
 import axios from 'axios';
 
 // 1. Récupération des données transmises par Inertia depuis GameController@joinGame
@@ -55,6 +56,21 @@ const showAbandonConfirmModal = ref(false);
 const abandonEnigmaData = ref(null);
 const isSuccessModalOpen = ref(false);
 const successEnigmaData = ref(null);
+const challengeWinData = ref(false);
+const isFinalSummaryModalOpen = ref(false);
+const finalSummaryData = ref(null);
+const isFailureOptionConfirmModalOpen = ref(false);
+const pendingFailureOption = ref(null);
+const pendingFailureOptionPoints = ref(0);
+
+const localSessionScore = ref(0);
+const sessionScore = computed(() => {
+  if (gameMode.value === 'challenge') {
+    const me = challengePlayers.value.find(p => p.id === currentUserId.value);
+    return me ? me.total_points : 0;
+  }
+  return localSessionScore.value;
+});
 
 // Liste des villes disponibles pour le jeu sans invitation
 const cities = ref([]);
@@ -93,6 +109,79 @@ const activeTeam = ref(null);
 const newTeamName = ref('');
 const isCopied = ref(false);
 
+// États pour le mode Défi (Challenge)
+const challengePlayers = ref([]);
+const isRefreshingChallenge = ref(false);
+const solvedRecords = ref([]);
+
+let challengeInterval = null;
+
+const startChallengePolling = () => {
+  if (challengeInterval) clearInterval(challengeInterval);
+  challengeInterval = setInterval(() => {
+    if (gameMode.value === 'challenge' && sessionId.value) {
+      fetchChallengeStatus(true);
+    }
+  }, 10000);
+};
+
+const stopChallengePolling = () => {
+  if (challengeInterval) {
+    clearInterval(challengeInterval);
+    challengeInterval = null;
+  }
+};
+
+async function fetchChallengeStatus(silent = false) {
+  if (!sessionId.value || gameMode.value !== 'challenge') return;
+  if (!silent) isRefreshingChallenge.value = true;
+  try {
+    const res = await axios.get(`/api/game/session/${sessionId.value}/status`);
+    if (res.data.success) {
+      challengePlayers.value = res.data.players || [];
+      solvedRecords.value = res.data.solved_records || [];
+      if (res.data.session && res.data.session.time_remaining !== undefined) {
+        timer.value = res.data.session.time_remaining;
+      }
+      
+      // Fin de la partie détectée
+      if (res.data.session && res.data.session.status === 'termine' && isGameStarted.value) {
+        stopChallengePolling();
+        if (timerInterval) clearInterval(timerInterval);
+
+        if (res.data.session.winner_id === currentUserId.value && res.data.session.abandoned_by) {
+          showNotification("🏆 Victoire ! L'adversaire a abandonné le défi.", "success");
+          challengeWinData.value = true;
+        } else {
+          showNotification("La session de défi est terminée.", "error");
+        }
+
+        const step = steps.value[currentStepIndex.value];
+        if (step) {
+          abandonEnigmaData.value = {
+            title: step.location_name || step.enigma?.question_text || 'Énigme active',
+            description: step.description || step.enigma?.description || 'Pas de description supplémentaire.',
+            history: step.history || 'Aucun historique renseigné pour ce lieu.',
+            image: step.image_path || step.enigma?.question_image || '/images/enigmas/default.jpg',
+            latitude: step.coordinates?.latitude,
+            longitude: step.coordinates?.longitude,
+            distanceTraveled: getPathDistanceInMeters(0, currentStepIndex.value),
+            distanceRemaining: getPathDistanceInMeters(currentStepIndex.value, steps.value.length - 1),
+          };
+        }
+        isAbandonModalOpen.value = true;
+      }
+    }
+  } catch (err) {
+    console.error("Erreur de synchronisation du défi:", err);
+  } finally {
+    if (!silent) isRefreshingChallenge.value = false;
+  }
+}
+
+const page = usePage();
+const currentUserId = computed(() => page.props.auth?.user?.id);
+
 async function fetchActiveTeam() {
   try {
     const res = await axios.get('/api/team/active');
@@ -105,6 +194,27 @@ async function fetchActiveTeam() {
     console.error("Erreur de récupération d'équipe:", err);
   }
 }
+
+const getEnigmaChallengeStatus = (enigmaId) => {
+  if (gameMode.value !== 'challenge' || !enigmaId) return null;
+  
+  const myRecord = solvedRecords.value.find(r => r.enigma_id === enigmaId && r.user_id === currentUserId.value);
+  const oppRecord = solvedRecords.value.find(r => r.enigma_id === enigmaId && r.user_id !== currentUserId.value);
+  
+  if (myRecord && oppRecord) {
+    if (new Date(myRecord.solved_at) < new Date(oppRecord.solved_at)) {
+      return { status: 'solved_first', text: 'Résolue en premier par vous ! 🏆 (+100 pts)', color: 'text-emerald-600 bg-emerald-500/10 border-emerald-200/50' };
+    } else {
+      return { status: 'solved_second', text: 'Résolue en deuxième par vous ! (+50 pts)', color: 'text-cyan-600 bg-cyan-500/10 border-cyan-200/50' };
+    }
+  } else if (myRecord) {
+    return { status: 'solved_first', text: 'Résolue en premier par vous ! 🏆 (+100 pts)', color: 'text-emerald-600 bg-emerald-500/10 border-emerald-200/50' };
+  } else if (oppRecord) {
+    return { status: 'opp_solved_first', text: '⚠️ Résolue par votre adversaire en premier ! (Dépêchez-vous pour marquer 50 pts)', color: 'text-amber-700 bg-amber-500/10 border-amber-200/50' };
+  } else {
+    return { status: 'unsolved', text: '⚔️ Non résolue. Soyez le premier sur place pour marquer 100 points !', color: 'text-slate-500 bg-slate-500/5 border-slate-200/50' };
+  }
+};
 
 async function handleCreateTeam() {
   if (!newTeamName.value.trim()) return;
@@ -148,7 +258,7 @@ const gameDifficulty = ref('1');
 // Système de notification Toast
 const notifications = ref([]);
 function showNotification(message, type = 'info') {
-  const id = Date.now() + Math.random().toString(36).substr(2, 9);
+  const id = Date.now() + Math.random().toString(36).substring(2,11);
   notifications.value.push({ id, message, type });
   setTimeout(() => {
     notifications.value = notifications.value.filter(n => n.id !== id);
@@ -182,31 +292,80 @@ function getDifficultyLabel(diff) {
   }
 }
 
-function handleRequestHint() {
+async function handleRequestHint() {
   const currentUnlocked = unlockedCount.value;
+
   if (currentUnlocked >= maxAllowedHints.value) {
-    showNotification(`Vous avez déjà obtenu le maximum de ${maxAllowedHints.value} indices autorisés pour la difficulté ${getDifficultyLabel(gameDifficulty.value)}.`, 'error');
+    showNotification(
+      `Vous avez déjà obtenu le maximum de ${maxAllowedHints.value} indices autorisés pour la difficulté ${getDifficultyLabel(gameDifficulty.value)}.`,
+      'error'
+    );
     return;
   }
 
   const nextLockedHint = unlockedHints.value.find(h => h.locked);
+
   if (!nextLockedHint) {
-    showNotification("Il n'y a plus d'indice disponible pour cette énigme.", "error");
+    showNotification(
+      "Il n'y a plus d'indice disponible pour cette énigme.",
+      "error"
+    );
     return;
   }
 
-  nextLockedHint.locked = false;
-  showNotification(`Indice ${nextLockedHint.number} débloqué ! 💡`, 'success');
+  handleFailureOption('demander_indice');
 }
 
-async function handleFailureOption(option) {
+function getPointsPenalty(option) {
+  switch(option) {
+    case 'demander_indice':
+      return -10;
+    case 'voir_solution':
+      return -30;
+    case 'sauter':
+      return -20;
+    default:
+      return 0;
+  }
+}
+
+function getOptionLabel(option) {
+  switch(option) {
+    case 'demander_indice':
+      return 'Demander un indice';
+    case 'voir_solution':
+      return 'Révéler la solution';
+    case 'sauter':
+      return 'Sauter cette énigme';
+    default:
+      return option;
+  }
+}
+
+function handleFailureOption(option) {
+  const points = getPointsPenalty(option);
+  pendingFailureOption.value = option;
+  pendingFailureOptionPoints.value = points;
+  isFailureOptionConfirmModalOpen.value = true;
+}
+
+async function confirmFailureOption() {
+  const option = pendingFailureOption.value;
+  isFailureOptionConfirmModalOpen.value = false;
+
   try {
     const response = await axios.post('/api/game/action', {
+      session_id: sessionId.value,
       enigma_id: currentEnigmaId.value,
       option: option
     });
 
     if (response.data.success) {
+
+      if (response.data.session_score !== undefined) {
+        localSessionScore.value = response.data.session_score;
+      }
+
       if (option === 'voir_solution') {
         revealedSolution.value = response.data.solution;
         showSolution.value = true;
@@ -214,16 +373,30 @@ async function handleFailureOption(option) {
       } else if (option === 'sauter') {
         showNotification('Énigme sautée ! Passons à la suivante.', 'success');
         closeSuccessModalAndContinue();
+      } else if (option === 'demander_indice') {
+        const nextLockedHint = unlockedHints.value.find(h => h.locked);
+        if (nextLockedHint) {
+          nextLockedHint.locked = false;
+          showNotification(`Indice ${nextLockedHint.number} débloqué ! 💡 (-10 pts)`, 'success');
+        } else {
+          showNotification('Indice demandé !', 'success');
+        }
+        if (gameMode.value === 'challenge') {
+          await fetchChallengeStatus();
+        }
       }
     }
   } catch (error) {
-    showNotification(error.response?.data?.message || 'Impossible de traiter cette action.', 'error');
+    showNotification(
+      error.response?.data?.message || 'Impossible de traiter cette action.',
+      'error'
+    );
   }
 }
-
 const formattedTimer = computed(() => {
-  const minutes = Math.floor(timer.value / 60).toString().padStart(2, '0');
-  const seconds = (timer.value % 60).toString().padStart(2, '0');
+  const t = Math.max(0, Math.floor(timer.value));
+  const minutes = Math.floor(t / 60).toString().padStart(2, '0');
+  const seconds = (t % 60).toString().padStart(2, '0');
   return `${minutes}:${seconds}`;
 });
 
@@ -368,15 +541,18 @@ onMounted(async () => {
         currentStepIndex.value = response.data.current_step_index || 0;
         solvedSteps.value = response.data.solved_steps || [];
         inviteToken.value = response.data.invite_token || '';
+        localSessionScore.value = response.data.session_score || 0;
         isGameStarted.value = true;
         
         loadEnigmaData();
         startCountdown();
-      } else {
+        if (gameMode.value === 'challenge') {
+  startChallengePolling();
+  fetchChallengeStatus();
+} }else {
         // Pas de session active en cours : on reste sur la page de config
-        isGameStarted.value = false;
-      }
-    } catch (error) {
+      }}
+     catch (error) {
       console.error("Erreur lors de l'initialisation sans jeton :", error);
       errorMessage.value = "Erreur lors du chargement de la session active.";
     } finally {
@@ -401,13 +577,17 @@ onMounted(async () => {
       currentStepIndex.value = response.data.current_step_index || 0;
       solvedSteps.value = response.data.solved_steps || [];
       inviteToken.value = response.data.invite_token || '';
+      localSessionScore.value = response.data.session_score || 0;
       isGameStarted.value = true;
       
       loadEnigmaData();
       startCountdown();
+      if (gameMode.value === 'challenge') {
+  startChallengePolling();
+  fetchChallengeStatus();
+}
     } else {
       // Pas de session active en cours : on reste sur la page d'accueil de l'aventure
-      isGameStarted.value = false;
       currentCity.value = props.environment ? props.environment.name : 'Aventure';
     }
   } catch (error) {
@@ -511,13 +691,17 @@ async function handleLaunchGame() {
       currentStepIndex.value = 0;
       solvedSteps.value = [];
       inviteToken.value = response.data.invite_token || '';
+      localSessionScore.value = response.data.session_score || 0;
       isGameStarted.value = true;
 
       loadEnigmaData();
       startCountdown();
+      if (gameMode.value === 'challenge') {
+  startChallengePolling();
+  fetchChallengeStatus();
+}
     }
   } catch (error) {
-    console.error("Erreur de création de partie :", error);
     errorMessage.value = error.response?.data?.message || "Impossible de démarrer la partie avec cette configuration.";
   } finally {
     isLoading.value = false;
@@ -557,64 +741,97 @@ function handleAbandonGame() {
 
 async function confirmAbandonGame() {
   showAbandonConfirmModal.value = false;
-  try {
-    actionHint.value = 'Arrêt de la partie...';
-    // 1. Notifier le back-end via le bon endpoint
-    await axios.post('/api/game/end', {
-      session_id: sessionId.value,
-      action: 'terminate'
-    });
-    
-    // 2. Extraire les détails de l'énigme active
-    const step = steps.value[currentStepIndex.value];
-    if (step) {
-      abandonEnigmaData.value = {
-        title: step.location_name || step.enigma?.question_text || 'Énigme active',
-        description: step.description || step.enigma?.description || 'Pas de description supplémentaire.',
-        history: step.history || 'Aucun historique renseigné pour ce lieu.',
-        image: step.image_path || step.enigma?.question_image || '/images/enigmas/default.jpg',
-        latitude: step.coordinates?.latitude,
-        longitude: step.coordinates?.longitude,
-        distanceTraveled: getPathDistanceInMeters(0, currentStepIndex.value),
-        distanceRemaining: getPathDistanceInMeters(currentStepIndex.value, steps.value.length - 1),
-      };
-    }
-    
-    // 3. Ouvrir le modal
-    isAbandonModalOpen.value = true;
-    
-  } catch (error) {
-    console.error("Erreur lors de l'abandon :", error);
-    actionHint.value = 'Erreur lors de la fermeture de la session.';
-    
-    // En cas d'erreur de requête, on affiche quand même les informations localement pour éviter de bloquer l'utilisateur
-    const step = steps.value[currentStepIndex.value];
-    if (step) {
-      abandonEnigmaData.value = {
-        title: step.location_name || step.enigma?.question_text || 'Énigme active',
-        description: step.description || step.enigma?.description || 'Pas de description supplémentaire.',
-        history: step.history || 'Aucun historique renseigné pour ce lieu.',
-        image: step.image_path || step.enigma?.question_image || '/images/enigmas/default.jpg',
-        latitude: step.coordinates?.latitude,
-        longitude: step.coordinates?.longitude,
-        distanceTraveled: getPathDistanceInMeters(0, currentStepIndex.value),
-        distanceRemaining: getPathDistanceInMeters(currentStepIndex.value, steps.value.length - 1),
-      };
+  
+  // Si l'utilisateur a résolu au moins une énigme, afficher le résumé final
+  if (solvedSteps.value.length > 0) {
+    await showFinalSummary('abandon');
+  } else {
+    // Sinon, afficher juste le modal d'abandon classique
+    stopChallengePolling();
+    try {
+      actionHint.value = 'Arrêt de la partie...';
+      await axios.post('/api/game/end', {
+        session_id: sessionId.value,
+        action: 'terminate'
+      });
+      
+      const step = steps.value[currentStepIndex.value];
+      if (step) {
+        abandonEnigmaData.value = {
+          title: step.location_name || step.enigma?.question_text || 'Énigme active',
+          description: step.description || step.enigma?.description || 'Pas de description supplémentaire.',
+          history: step.history || 'Aucun historique renseigné pour ce lieu.',
+          image: step.image_path || step.enigma?.question_image || '/images/enigmas/default.jpg',
+          latitude: step.coordinates?.latitude,
+          longitude: step.coordinates?.longitude,
+          distanceTraveled: getPathDistanceInMeters(0, currentStepIndex.value),
+          distanceRemaining: getPathDistanceInMeters(currentStepIndex.value, steps.value.length - 1),
+        };
+      }
+      
       isAbandonModalOpen.value = true;
+      
+    } catch (error) {
+      console.error("Erreur lors de l'abandon :", error);
+      actionHint.value = 'Erreur lors de la fermeture de la session.';
+      
+      const step = steps.value[currentStepIndex.value];
+      if (step) {
+        abandonEnigmaData.value = {
+          title: step.location_name || step.enigma?.question_text || 'Énigme active',
+          description: step.description || step.enigma?.description || 'Pas de description supplémentaire.',
+          history: step.history || 'Aucun historique renseigné pour ce lieu.',
+          image: step.image_path || step.enigma?.question_image || '/images/enigmas/default.jpg',
+          latitude: step.coordinates?.latitude,
+          longitude: step.coordinates?.longitude,
+          distanceTraveled: getPathDistanceInMeters(0, currentStepIndex.value),
+          distanceRemaining: getPathDistanceInMeters(currentStepIndex.value, steps.value.length - 1),
+        };
+        isAbandonModalOpen.value = true;
+      }
     }
+  }
+}
+
+function redirectTo(url) {
+  try {
+    window.location.href = url;
+  } catch (e) {
+    console.error('Erreur de redirection:', e);
   }
 }
 
 function handleGoToAllEnigmas() {
   const cityId = currentCityId.value || (props.environment ? props.environment.id : null);
   if (cityId) {
-    window.location.href = '/enigmes?city_id=' + cityId;
+    redirectTo('/enigmes?city_id=' + cityId);
   } else {
-    window.location.href = '/enigmes';
+    redirectTo('/enigmes');
   }
 }
 
-function closeSuccessModalAndContinue() {
+async function showFinalSummary(reason) {
+  stopChallengePolling();
+  if (timerInterval) clearInterval(timerInterval);
+  
+  try {
+    actionHint.value = 'Préparation du résumé final...';
+    const response = await axios.post('/api/game/end', {
+      session_id: sessionId.value,
+      action: 'terminate'
+    });
+
+    if (response.data.success) {
+      finalSummaryData.value = response.data;
+      isFinalSummaryModalOpen.value = true;
+    }
+  } catch (error) {
+    console.error("Erreur lors de la récupération du résumé :", error);
+    showNotification('Impossible de charger le résumé final.', 'error');
+  }
+}
+
+async function closeSuccessModalAndContinue() {
   isSuccessModalOpen.value = false;
   successEnigmaData.value = null;
 
@@ -623,11 +840,11 @@ function closeSuccessModalAndContinue() {
     solvedSteps.value.push(currentEnigmaId.value);
     loadEnigmaData();
     actionHint.value = 'En route pour l\'étape suivante.';
+    if (gameMode.value === 'challenge') {
+      fetchChallengeStatus();
+    }
   } else {
-    actionHint.value = 'Félicitations ! Vous avez terminé toutes les énigmes !';
-    setTimeout(() => {
-      window.location.href = '/game/success';
-    }, 1000);
+    await showFinalSummary('complete');
   }
 }
 
@@ -654,6 +871,14 @@ function verifyLocation() {
         if (response.data.success) {
           actionHint.value = 'Position validée ! Étape réussie.';
           
+          if (response.data.session_score !== undefined) {
+            localSessionScore.value = response.data.session_score;
+          }
+
+          if (gameMode.value === 'challenge') {
+            await fetchChallengeStatus();
+          }
+
           const step = steps.value[currentStepIndex.value];
           if (step) {
             successEnigmaData.value = {
@@ -693,6 +918,12 @@ function unlockHint(index) {
     unlockedHints.value[index].locked = false;
   }
 }
+
+onUnmounted(() => {
+  if (timerInterval) clearInterval(timerInterval);
+  stopChallengePolling();
+});
+
 </script>
 
 <template>
@@ -830,9 +1061,84 @@ function unlockHint(index) {
               <p class="text-[10px] uppercase tracking-[0.3em] text-slate-400 font-bold">Temps restant</p>
               <p class="mt-1 text-3xl font-black text-cyan-600">{{ formattedTimer }}</p>
             </div>
+            <div class="text-center">
+              <p class="text-[10px] uppercase tracking-[0.3em] text-slate-400 font-bold">Score</p>
+              <p class="mt-1 text-3xl font-black text-amber-500">{{ sessionScore }} <span class="text-xs font-bold text-amber-600">pts</span></p>
+            </div>
             <div class="text-right">
               <p class="text-[10px] uppercase tracking-[0.3em] text-slate-400 font-bold">Progression</p>
               <p class="mt-1 text-sm font-bold text-slate-700">Étape {{ currentStepIndex + 1 }} sur {{ steps.length }}</p>
+            </div>
+          </div>
+        </section>
+
+
+        <!-- Invitation au Défi (Mode Challenge uniquement) -->
+         <h2></h2>
+        <section v-if="gameMode === 'challenge' && inviteToken" class="rounded-[2rem] border border-white/50 bg-white/35 p-5 shadow-[12px_12px_24px_rgba(163,177,198,0.25),-12px_-12px_24px_#ffffff] backdrop-blur-md space-y-4">
+           <div class="flex flex-col gap-1">
+    <h3 class="text-sm font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+      <span>🏆 Scoreboard Défi</span>
+
+      <button
+        type="button"
+        @click="fetchChallengeStatus(false)"
+        :disabled="isRefreshingChallenge"
+        class="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-white/40 active:scale-90 transition-all"
+      >
+        <svg
+          class="h-3.5 w-3.5"
+          :class="{ 'animate-spin text-cyan-600': isRefreshingChallenge }"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+        >
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="3"
+            d="M4 4v5h.582m15.356 2A8.001 8.001 0 1121.228 9H18.06"
+          />
+        </svg>
+      </button>
+    </h3>
+
+    <span class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">
+      Mode Duel en Direct
+    </span>
+</div>
+
+          <div class="grid grid-cols-2 gap-4">
+            <!-- Joueur (Nous et Adversaire) -->
+            <div 
+              v-for="p in challengePlayers" 
+              :key="p.id"
+              class="rounded-2xl border p-4 shadow-sm flex flex-col items-center justify-center relative overflow-hidden"
+              :class="p.id === currentUserId ? 'border-cyan-200 bg-cyan-50/20' : 'border-white/50 bg-white/20'"
+            >
+              <div 
+                v-if="challengePlayers.length > 1 && p.total_points === Math.max(...challengePlayers.map(o => o.total_points)) && p.total_points > 0"
+                class="absolute -top-1 -right-1 bg-amber-400 text-amber-950 text-[8px] font-black uppercase px-1.5 py-0.5 rounded-bl-lg shadow-sm"
+              >
+                👑 leader
+              </div>
+              <span class="text-xs font-black text-slate-700 truncate max-w-full mb-1">
+                {{ p.id === currentUserId ? '👤 Vous (' + p.name + ')' : '⚔️ ' + p.name }}
+              </span>
+              <span class="text-2xl font-black" :class="p.id === currentUserId ? 'text-cyan-600' : 'text-slate-700'">
+                {{ p.total_points }} <span class="text-xs font-mono font-bold text-slate-400">pts</span>
+              </span>
+              <span class="text-[9px] text-slate-400 font-bold mt-1">
+                {{ p.solved_count }} / {{ steps.length }} résolus
+              </span>
+            </div>
+            
+            <!-- Si pas d'adversaire -->
+            <div 
+              v-if="challengePlayers.length < 2"
+              class="col-span-2 rounded-2xl border border-dashed border-slate-300 p-4 text-center text-xs text-slate-400 font-bold bg-white/10"
+            >
+              ⏳ En attente de l'adversaire... Envoyez-lui le lien ci-dessous !
             </div>
           </div>
         </section>
@@ -870,6 +1176,15 @@ function unlockHint(index) {
             <p class="rounded-2xl border border-white/50 bg-white/20 p-5 text-sm leading-relaxed text-slate-600 font-medium">
               {{ enigmaDescription }}
             </p>
+
+            <!-- Statut Défi de l'énigme courante -->
+            <div 
+              v-if="gameMode === 'challenge' && getEnigmaChallengeStatus(currentEnigmaId)"
+              class="rounded-xl border p-3.5 text-xs font-bold flex items-center gap-2"
+              :class="getEnigmaChallengeStatus(currentEnigmaId).color"
+            >
+              <span>{{ getEnigmaChallengeStatus(currentEnigmaId).text }}</span>
+            </div>
           </div>
         </section>
 
@@ -902,20 +1217,30 @@ function unlockHint(index) {
             </p>
           </div>
 
+
           <!-- List of Unlocked Hints -->
-          <div v-if="unlockedCount > 0" class="space-y-3 pt-2">
-            <div
-              v-for="hint in unlockedHints.filter(h => !h.locked)"
-              :key="hint.id"
-              class="rounded-2xl border border-white/50 bg-white/20 p-4 text-xs leading-relaxed text-slate-600 animate-in fade-in slide-in-from-bottom-2 duration-200"
-            >
-              <div class="flex items-center gap-2 border-b border-slate-200 pb-2 mb-2">
-                <span class="text-cyan-500">💡</span>
-                <span class="font-bold text-slate-700 text-[11px]">Indice {{ hint.number }}</span>
-              </div>
-              <p class="leading-relaxed font-medium text-slate-500">{{ hint.text }}</p>
-            </div>
-          </div>
+        <div v-if="unlockedCount > 0" class="space-y-3 pt-3">
+
+  <div
+    v-for="hint in unlockedHints.filter(h => !h.locked)"
+    :key="hint.id"
+    class="rounded-2xl border border-white/50 bg-white/20 p-4 text-xs leading-relaxed text-slate-600 animate-in fade-in slide-in-from-bottom-2 duration-200"
+  >
+      <div class="flex items-center gap-2 border-b border-slate-200 pb-2 mb-2">
+          <span class="text-cyan-500">💡</span>
+
+          <span class="font-bold text-slate-700 text-[11px]">
+              Indice {{ hint.number }}
+          </span>
+      </div>
+
+      <p class="leading-relaxed font-medium text-slate-500">
+          {{ hint.text }}
+      </p>
+
+  </div>
+
+</div>
           <div v-else class="text-center py-6 px-4 bg-white/10 rounded-2xl border border-white/40 border-dashed text-slate-400 text-xs font-bold">
             Aucun indice demandé pour le moment. Cliquez sur le bouton ci-dessus pour révéler un indice.
           </div>
@@ -1068,6 +1393,17 @@ function unlockHint(index) {
               </div>
             </div>
 
+            <!-- Gestion du Défi (s'affiche uniquement si le mode est Challenge) -->
+            <div v-if="configForm.mode === 'challenge'" class="p-5 rounded-3xl border border-cyan-200/50 bg-cyan-50/30 space-y-3 animate-in fade-in slide-in-from-top-4 duration-200 text-center">
+              <h4 class="text-sm font-black uppercase tracking-wider text-cyan-700">
+                ⚔️ Mode Duel
+              </h4>
+              <p class="text-xs text-slate-600 font-bold leading-relaxed max-w-[250px] mx-auto">
+                Affrontez un autre joueur en temps réel !<br/>
+                <span class="text-slate-500 font-medium text-[10px]">Configurez et démarrez la partie pour obtenir votre lien d'invitation à partager.</span>
+              </p>
+            </div>
+
             <!-- Niveau de difficulté -->
             <div class="space-y-2">
               <label class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Niveau de difficulté</label>
@@ -1169,16 +1505,53 @@ function unlockHint(index) {
         </div>
       </div>
 
+      <!-- MODAL DE CONFIRMATION OPTIONS D'ÉCHEC (PREMIUM GLASSMORPHISM) -->
+      <div v-if="isFailureOptionConfirmModalOpen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/30 backdrop-blur-md">
+        <div class="w-full max-w-sm rounded-[2.5rem] border border-white/50 bg-[#e8ecf1]/90 backdrop-blur-md p-6 shadow-[0_25px_70px_rgba(163,177,198,0.35)] space-y-6 animate-in fade-in zoom-in-95 duration-200 text-center text-slate-700">
+          <div class="space-y-2">
+            <span class="inline-flex items-center justify-center h-16 w-16 rounded-2xl bg-amber-100 border border-amber-200 text-amber-500 text-3xl mb-2 shadow-sm">
+              ⚠️
+            </span>
+            <h3 class="text-xl font-black tracking-tight text-slate-800">{{ getOptionLabel(pendingFailureOption) }} ?</h3>
+            <p class="text-xs text-slate-500 font-bold leading-relaxed px-2">
+              Êtes-vous sûr de vouloir continuer ?<br/>
+              <span class="text-red-500 font-black">
+                ({{ pendingFailureOptionPoints }} points)
+              </span>
+            </p>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 pt-2">
+            <button
+              @click="isFailureOptionConfirmModalOpen = false"
+              class="py-3.5 rounded-xl bg-white/40 border border-white/50 text-xs font-black uppercase tracking-wider text-slate-600 transition shadow-sm active:scale-95"
+            >
+              Annuler
+            </button>
+            <button
+              @click="confirmFailureOption"
+              class="py-3.5 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-xs font-black uppercase tracking-wider text-white transition active:scale-95 shadow-[0_4px_12px_rgba(245,158,11,0.15)]"
+            >
+              Confirmer
+            </button>
+          </div>
+        </div>
+      </div>
+
       <!-- MODAL D'ABANDON ET D'AFFICHAGE DU RÉSULTAT (PREMIUM GLASSMORPHISM) -->
       <div v-if="isAbandonModalOpen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/30 backdrop-blur-md">
         <div class="w-full max-w-lg rounded-[2.5rem] border border-white/50 bg-[#e8ecf1]/90 backdrop-blur-md p-6 shadow-[0_25px_70px_rgba(163,177,198,0.35)] space-y-6 overflow-y-auto max-h-[90vh] animate-in fade-in zoom-in-95 duration-200 text-slate-700">
           
           <div class="text-center space-y-2">
-            <span class="rounded-xl bg-red-500/10 border border-red-200/20 px-4 py-1 text-xs font-black tracking-wider text-red-600 uppercase">
+            <span v-if="challengeWinData" class="rounded-xl bg-emerald-500/10 border border-emerald-200/20 px-4 py-1 text-xs font-black tracking-wider text-emerald-600 uppercase">
+              🏆 Victoire par Forfait !
+            </span>
+            <span v-else class="rounded-xl bg-red-500/10 border border-red-200/20 px-4 py-1 text-xs font-black tracking-wider text-red-600 uppercase">
               Aventure Abandonnée
             </span>
             <h3 class="text-2xl font-black tracking-tight text-slate-800 mt-2">Détails & Histoire du Lieu</h3>
-            <p class="text-xs text-slate-400 font-bold">Voici la solution de l'énigme et la localisation exacte</p>
+            <p v-if="challengeWinData" class="text-xs text-slate-400 font-bold">Votre adversaire a quitté. Voici la solution pour ce lieu :</p>
+            <p v-else class="text-xs text-slate-400 font-bold">Voici la solution de l'énigme et la localisation exacte</p>
           </div>
 
           <div v-if="abandonEnigmaData" class="space-y-4">
@@ -1241,12 +1614,18 @@ function unlockHint(index) {
           </div>
 
           <!-- Bouton de redirection -->
-          <div class="pt-2">
+          <div class="pt-2 grid grid-cols-2 gap-3">
+            <button
+              @click="redirectTo('/home')"
+              class="py-3.5 rounded-xl bg-white/40 border border-white/50 text-xs font-black uppercase tracking-wider text-slate-600 shadow-sm transition active:scale-95"
+            >
+              Retour à l'accueil
+            </button>
             <button
               @click="handleGoToAllEnigmas"
-              class="w-full py-4 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-500 text-xs font-extrabold uppercase tracking-wider text-white shadow-md active:scale-95"
+              class="py-3.5 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-500 text-xs font-extrabold uppercase tracking-wider text-white shadow-md active:scale-95"
             >
-              Voir la liste des énigmes de la ville 🏁
+              Voir la liste des énigmes
             </button>
           </div>
         </div>
@@ -1333,6 +1712,98 @@ function unlockHint(index) {
             </button>
           </div>
         </div>
+      </div>
+
+      <!-- MODAL DE RÉSUMÉ FINAL DE L'AVENTURE (PREMIUM GLASSMORPHISM) -->
+      <div v-if="isFinalSummaryModalOpen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/30 backdrop-blur-md">
+        <div class="w-full max-w-lg rounded-[2.5rem] border border-white/50 bg-[#e8ecf1]/90 backdrop-blur-md p-6 shadow-[0_25px_70px_rgba(163,177,198,0.35)] space-y-6 overflow-y-auto max-h-[90vh] animate-in fade-in zoom-in-95 duration-200 text-slate-700">
+          
+          <div class="text-center space-y-2">
+            <span class="rounded-xl bg-emerald-500/10 border border-emerald-200/20 px-4 py-1 text-xs font-black tracking-wider text-emerald-600 uppercase">
+              🏁 Aventure Terminée !
+            </span>
+            <h3 class="text-2xl font-black tracking-tight text-slate-800 mt-2">Résumé de votre parcours</h3>
+            <p v-if="finalSummaryData?.summary" class="text-xs text-slate-400 font-bold">{{ finalSummaryData.summary }}</p>
+          </div>
+
+          <div v-if="finalSummaryData" class="space-y-5">
+            <!-- Statistiques générales -->
+            <div class="grid grid-cols-2 gap-4">
+              <div class="rounded-2xl border border-white/50 bg-white/20 p-4 space-y-1 shadow-sm">
+                <h4 class="text-[9px] font-bold uppercase tracking-wider text-slate-400">Énigmes résolues</h4>
+                <p class="text-lg font-black text-emerald-600">
+                  {{ finalSummaryData.solved_count || 0 }} / {{ finalSummaryData.total_steps || 0 }}
+                </p>
+              </div>
+              <div class="rounded-2xl border border-white/50 bg-white/20 p-4 space-y-1 shadow-sm">
+                <h4 class="text-[9px] font-bold uppercase tracking-wider text-slate-400">Taux de réussite</h4>
+                <p class="text-lg font-black text-cyan-600">
+                  {{ finalSummaryData.success_ratio ? Math.round(finalSummaryData.success_ratio) : 0 }}%
+                </p>
+              </div>
+            </div>
+
+            <!-- Points et temps -->
+            <div class="grid grid-cols-2 gap-4">
+              <div class="rounded-2xl border border-white/50 bg-white/20 p-4 space-y-1 shadow-sm">
+                <h4 class="text-[9px] font-bold uppercase tracking-wider text-slate-400">Points totaux</h4>
+                <p class="text-lg font-black text-slate-700">
+                  {{ finalSummaryData.session_score || 0 }} pts
+                </p>
+              </div>
+              <div class="rounded-2xl border border-white/50 bg-white/20 p-4 space-y-1 shadow-sm">
+                <h4 class="text-[9px] font-bold uppercase tracking-wider text-slate-400">Temps joué</h4>
+                <p class="text-lg font-black text-slate-700">
+                  {{ finalSummaryData.time_played || '0m' }}
+                </p>
+              </div>
+            </div>
+
+            <!-- Lieux manqués -->
+            <div v-if="finalSummaryData.missed_locations && finalSummaryData.missed_locations.length > 0" class="space-y-3">
+              <h4 class="text-xs font-black uppercase tracking-wider text-red-500">
+                📍 Lieux que vous n'avez pas explorés
+              </h4>
+              <div class="space-y-2">
+                <div 
+                  v-for="loc in finalSummaryData.missed_locations" 
+                  :key="loc.id"
+                  class="rounded-2xl border border-white/50 bg-white/20 p-3 text-xs"
+                >
+                  <p class="font-black text-slate-700">{{ loc.name }}</p>
+                  <p class="text-slate-400">Distance : {{ formatDistance(loc.distance) }}</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Message final -->
+            <div class="rounded-2xl border border-emerald-200 bg-emerald-500/10 p-4 text-xs text-center">
+              <p class="font-black text-emerald-700">
+                Félicitations pour cette aventure ! 🎉
+              </p>
+              <p class="text-emerald-600 mt-1">
+                Revenez bientôt pour de nouvelles énigmes !
+              </p>
+            </div>
+          </div>
+
+          <!-- Boutons de redirection -->
+          <div class="pt-2 grid grid-cols-2 gap-3">
+            <button
+              @click="redirectTo('/home')"
+              class="py-3.5 rounded-xl bg-white/40 border border-white/50 text-xs font-black uppercase tracking-wider text-slate-600 shadow-sm transition active:scale-95"
+            >
+              Retour à l'accueil
+            </button>
+            <button
+              @click="handleGoToAllEnigmas"
+              class="py-3.5 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-500 text-xs font-extrabold uppercase tracking-wider text-white shadow-md active:scale-95"
+            >
+              Voir tous les lieux
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- Notification Toasts (Centré en haut de l'écran) -->
@@ -1348,7 +1819,6 @@ function unlockHint(index) {
         <p class="text-xs font-bold leading-relaxed">{{ notif.message }}</p>
       </div>
     </div>
-  </div>
   </div>
 </template>
 

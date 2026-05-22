@@ -11,7 +11,8 @@ const props = defineProps({
   citiesExplored: { type: Number, default: 0 },
   puzzlesSolved: { type: Number, default: 0 },
   abandonedCount: { type: Number, default: 0 },
-  activeChallenges: { type: Number, default: 2 }
+  activeChallenges: { type: Number, default: 2 },
+  totalPoints: { type: Number, default: 0 }
 });
 
 const userPseudo = ref(props.userPseudo);
@@ -20,9 +21,9 @@ const citiesExplored = ref(props.citiesExplored);
 const puzzlesSolved = ref(props.puzzlesSolved);
 const abandonedCount = ref(props.abandonedCount);
 const activeChallenges = ref(props.activeChallenges);
-
-// Système de notification Toast
+const totalPoints = ref(props.totalPoints);
 const notifications = ref([]);
+
 function showNotification(message, type = 'info') {
   const id = Date.now() + Math.random().toString(36).substr(2, 9);
   notifications.value.push({ id, message, type });
@@ -30,6 +31,7 @@ function showNotification(message, type = 'info') {
     notifications.value = notifications.value.filter(n => n.id !== id);
   }, 4500);
 }
+
 const inviteCode = ref('');
 const selectedMode = ref('solo');
 const selectedLocomotion = ref('pieds');
@@ -230,7 +232,7 @@ function handleViewChallenges() {
 </script>
 <template>
   <PlayerLayout>
-    <div class="max-w-6xl mx-auto grid gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 text-slate-700">
+    <div class="max-w-6xl mx-auto grid gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 text-slate-700">
       <!-- Welcome Card -->
       <section class="lg:col-span-2 bg-white/40 border border-white/50 backdrop-blur-md rounded-[2.5rem] p-6 shadow-[12px_12px_24px_rgba(163,177,198,0.25),-12px_-12px_24px_#ffffff] transition-all duration-300 hover:-translate-y-0.5">
         <div class="flex items-start justify-between gap-4">
@@ -250,18 +252,26 @@ function handleViewChallenges() {
       </section>
 
       <!-- Stats Cards -->
+      <section class="bg-gradient-to-br from-amber-400/20 to-amber-500/10 border border-amber-300/30 backdrop-blur-md rounded-[2rem] p-5 shadow-[12px_12px_24px_rgba(163,177,198,0.25),-12px_-12px_24px_#ffffff] transition-all duration-300 hover:-translate-y-0.5">
+        <p class="text-xs uppercase tracking-wider text-amber-600 font-bold">Points cumulés</p>
+        <p class="mt-4 text-4xl font-extrabold text-amber-500 flex items-baseline gap-1">
+          {{ totalPoints }}
+          <span class="text-sm font-black uppercase text-amber-600">pts</span>
+        </p>
+      </section>
+
       <section class="bg-white/40 border border-white/50 backdrop-blur-md rounded-[2rem] p-5 shadow-[12px_12px_24px_rgba(163,177,198,0.25),-12px_-12px_24px_#ffffff] transition-all duration-300 hover:-translate-y-0.5">
         <p class="text-xs uppercase tracking-wider text-slate-400 font-bold">Villes explorées</p>
         <p class="mt-4 text-4xl font-extrabold text-slate-700">{{ citiesExplored }}</p>
       </section>
 
       <section class="bg-white/40 border border-white/50 backdrop-blur-md rounded-[2rem] p-5 shadow-[12px_12px_24px_rgba(163,177,198,0.25),-12px_-12px_24px_#ffffff] transition-all duration-300 hover:-translate-y-0.5">
-        <p class="text-xs uppercase tracking-wider text-slate-400 font-bold">Énigmes résolues</p>
+        <p class="text-xs uppercase tracking-wider text-cyan-600 font-bold">Énigmes résolues</p>
         <p class="mt-4 text-4xl font-extrabold text-cyan-600">{{ puzzlesSolved }}</p>
       </section>
 
       <section class="bg-white/40 border border-white/50 backdrop-blur-md rounded-[2rem] p-5 shadow-[12px_12px_24px_rgba(163,177,198,0.25),-12px_-12px_24px_#ffffff] transition-all duration-300 hover:-translate-y-0.5">
-        <p class="text-xs uppercase tracking-wider text-slate-400 font-bold">Énigmes abandonnées</p>
+        <p class="text-xs uppercase tracking-wider text-red-500 font-bold">Énigmes abandonnées</p>
         <p class="mt-4 text-4xl font-extrabold text-red-500">{{ abandonedCount }}</p>
       </section>
 
@@ -403,6 +413,51 @@ function handleViewChallenges() {
                   </div>
                 </div>
               </div>
+            </div>
+          </div>
+
+          <!-- Gestion du Défi (s'affiche uniquement si le mode est Challenge) -->
+          <div v-if="selectedMode === 'challenge'" class="p-5 rounded-3xl border border-cyan-200/50 bg-cyan-50/30 space-y-3 animate-in fade-in slide-in-from-top-4 duration-200 text-center">
+            <h4 class="text-sm font-black uppercase tracking-wider text-cyan-700">
+              ⚔️ Mode Duel
+            </h4>
+            <p class="text-xs text-slate-600 font-bold leading-relaxed max-w-[250px] mx-auto">
+              Affrontez un autre joueur en temps réel !<br/>
+              <span class="text-slate-500 font-medium text-[10px]">Configurez et démarrez la partie pour obtenir votre lien d'invitation à partager.</span>
+            </p>
+          </div>
+
+          <!-- Moyen de déplacement -->
+          <div class="space-y-2">
+            <label class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Moyen de déplacement</label>
+            <div class="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                v-for="l in [{val: 'pieds', label: '🚶 Pieds'}, {val: 'velo', label: '🚲 Vélo'}, {val: 'voiture', label: '🚗 Voiture'}]"
+                :key="l.val"
+                @click="selectedLocomotion = l.val"
+                :class="selectedLocomotion === l.val ? 'bg-gradient-to-br from-cyan-400 to-blue-500 text-white font-bold' : 'bg-white/40 text-slate-500 border border-white/50'"
+                class="py-2.5 rounded-xl text-xs transition uppercase tracking-wider text-center shadow-sm"
+              >
+                {{ l.label }}
+              </button>
+            </div>
+          </div>
+
+          <!-- Durée de jeu -->
+          <div class="space-y-2">
+            <label class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Durée de jeu</label>
+            <div class="grid grid-cols-4 gap-2">
+              <button
+                type="button"
+                v-for="t in [{val: 30, label: '30m'}, {val: 60, label: '1h'}, {val: 120, label: '2h'}, {val: 180, label: '3h'}]"
+                :key="t.val"
+                @click="selectedTime = t.val"
+                :class="selectedTime === t.val ? 'bg-gradient-to-br from-cyan-400 to-blue-500 text-white font-bold' : 'bg-white/40 text-slate-500 border border-white/50'"
+                class="py-2.5 rounded-xl text-xs transition uppercase tracking-wider text-center shadow-sm"
+              >
+                {{ t.label }}
+              </button>
             </div>
           </div>
 
