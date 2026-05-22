@@ -23,7 +23,7 @@ const showMobileMenu = ref(false);
 const showLogoutConfirm = ref(false);
 
 const navItems = [
-  { name: 'Accueil', icon: Home, route: 'player.home', active: ['player.home'] },
+  { name: 'Accueil', icon: Home, route: 'player.home', active: ['player.home', 'player.game'] },
   { name: 'Carte', icon: Map, route: 'player.map', active: ['player.map'] },
   { name: 'Énigmes', icon: Puzzle, route: 'player.enigmas', active: ['player.enigmas'] },
   { name: 'Équipe', icon: Users, route: 'player.team', active: ['player.team'] },
@@ -80,7 +80,7 @@ function closeLogoutConfirm() {
           :class="[
             'flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all duration-300',
             item.active.some(r => currentPath.value === r)
-              ? 'bg-white/30 text-cyan-600 shadow-[inset_2px_2px_5px_rgba(163,177,198,0.15),inset_-2px_-2px_5px_#ffffff] border border-white/40'
+              ? 'bg-gradient-to-br from-cyan-400 to-blue-500 text-white shadow-[4px_4px_10px_rgba(163,177,198,0.35)] border border-white/40'
               : 'text-slate-600 hover:bg-white/20 hover:text-slate-800'
           ]"
         >
@@ -150,7 +150,7 @@ function closeLogoutConfirm() {
             :class="[
               'flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all duration-300',
               item.active.some(r => currentPath.value === r)
-                ? 'bg-white/30 text-cyan-600 shadow-[inset_2px_2px_5px_rgba(163,177,198,0.15),inset_-2px_-2px_5px_#ffffff] border border-white/40'
+                ? 'bg-gradient-to-br from-cyan-400 to-blue-500 text-white shadow-[4px_4px_10px_rgba(163,177,198,0.35)] border border-white/40'
                 : 'text-slate-600 hover:bg-white/20 hover:text-slate-800'
             ]"
           >
@@ -186,7 +186,7 @@ function closeLogoutConfirm() {
           :class="[
             'flex flex-col items-center justify-center gap-1 px-3 py-1 transition duration-300 rounded-xl',
             item.active.some(r => currentPath.value === r)
-              ? 'text-cyan-600 font-bold bg-white/30 border border-white/40 shadow-[inset_2px_2px_5px_rgba(163,177,198,0.15),inset_-2px_-2px_5px_#ffffff]'
+              ? 'text-white font-bold bg-gradient-to-br from-cyan-400 to-blue-500 border border-white/40 shadow-[4px_4px_10px_rgba(163,177,198,0.35)]'
               : 'text-slate-500 hover:text-slate-800'
           ]"
         >

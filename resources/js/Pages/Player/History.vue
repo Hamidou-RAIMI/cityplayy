@@ -1,6 +1,7 @@
 <script setup>
 import { Link } from '@inertiajs/vue3';
-import { Trophy, MapPin, Clock, TrendingUp, ChevronRight, Calendar } from 'lucide-vue-next';
+import PlayerLayout from '@/Layouts/PlayerLayout.vue';
+import { Trophy, MapPin, Clock, TrendingUp, ChevronRight, Calendar, Puzzle } from 'lucide-vue-next';
 
 const props = defineProps({
   gameSessions: {
@@ -30,6 +31,7 @@ function getDifficultyLabel(diff) {
 </script>
 
 <template>
+  <PlayerLayout>
   <div class="min-h-screen bg-gradient-to-b from-blue-200 via-white to-blue-200 text-slate-800 px-4 py-5 font-sans relative overflow-hidden">
     <!-- Arrière-plan stylisé -->
     <div class="absolute -top-40 -left-40 w-96 h-96 bg-cyan-300/10 rounded-full blur-[120px] pointer-events-none"></div>
@@ -38,7 +40,7 @@ function getDifficultyLabel(diff) {
     <div class="mx-auto max-w-3xl space-y-6 pb-10 relative z-10">
       <!-- En-tête -->
       <section class="rounded-[2rem] border border-white/50 bg-white/35 p-6 shadow-[12px_12px_24px_rgba(163,177,198,0.25),-12px_-12px_24px_#ffffff] backdrop-blur-md">
-        <div class="flex items-center justify-between gap-4">
+        <div class="flex items-center justify-between gap-4 flex-wrap">
           <div>
             <Link href="/home" class="inline-flex items-center gap-2 text-xs font-black uppercase tracking-wider text-slate-400 hover:text-cyan-600 transition">
               <ChevronRight class="w-4 h-4 rotate-180" />
@@ -49,8 +51,17 @@ function getDifficultyLabel(diff) {
               Retrouvez toutes vos parties passées et vos statistiques
             </p>
           </div>
-          <div class="h-16 w-16 bg-gradient-to-br from-cyan-400 to-blue-500 rounded-2xl flex items-center justify-center shadow-lg">
-            <Trophy class="w-8 h-8 text-white" />
+          <div class="flex items-center gap-3">
+            <Link
+              href="/enigmes"
+              class="rounded-xl bg-white/40 border border-white/50 px-5 py-2.5 text-xs font-black uppercase tracking-wider text-slate-500 hover:bg-white/60 shadow-sm transition-all flex items-center gap-2"
+            >
+              <Puzzle class="w-4 h-4" />
+              Voir mes énigmes
+            </Link>
+            <div class="h-16 w-16 bg-gradient-to-br from-cyan-400 to-blue-500 rounded-2xl flex items-center justify-center shadow-lg">
+              <Trophy class="w-8 h-8 text-white" />
+            </div>
           </div>
         </div>
       </section>
@@ -144,4 +155,5 @@ function getDifficultyLabel(diff) {
       </section>
     </div>
   </div>
+  </PlayerLayout>
 </template>

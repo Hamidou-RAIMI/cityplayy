@@ -1,7 +1,7 @@
 <script setup>
 import PlayerLayout from '@/Layouts/PlayerLayout.vue';
 import { ref, onMounted } from 'vue';
-import { router } from '@inertiajs/vue3';
+import { Link, router } from '@inertiajs/vue3';
 import axios from 'axios';
 
 const props = defineProps(['environments']);
@@ -46,6 +46,51 @@ function getDifficultyLabel(difficulty) {
     case '2': return 'Niveau 2';
     case '3': return 'Niveau 3';
     default: return difficulty;
+  }
+}
+
+function getEnigmaStatusConfig(status) {
+  switch(status) {
+    case 'validee':
+      return {
+        label: 'Validée',
+        icon: '✅',
+        class: 'bg-emerald-50 text-emerald-600 border border-emerald-200',
+        buttonText: 'Déjà résolue',
+        buttonDisabled: true
+      };
+    case 'abandonnée':
+      return {
+        label: 'Abandonnée',
+        icon: '❌',
+        class: 'bg-red-50 text-red-600 border border-red-200',
+        buttonText: 'Énigme abandonnée',
+        buttonDisabled: true
+      };
+    case 'sautée':
+      return {
+        label: 'Sautée',
+        icon: '⏭️',
+        class: 'bg-amber-50 text-amber-600 border border-amber-200',
+        buttonText: 'Rejouer',
+        buttonDisabled: false
+      };
+    case 'en_cours':
+      return {
+        label: 'En cours',
+        icon: '⏳',
+        class: 'bg-cyan-50 text-cyan-600 border border-cyan-200',
+        buttonText: 'Continuer',
+        buttonDisabled: false
+      };
+    default:
+      return {
+        label: null,
+        icon: null,
+        class: null,
+        buttonText: 'Jouer',
+        buttonDisabled: false
+      };
   }
 }
 
@@ -127,11 +172,17 @@ async function proceedToStartGame() {
 <template>
   <PlayerLayout>
     <div class="space-y-6">
-      <header class="flex items-center justify-between">
+      <header class="flex items-center justify-between gap-4 flex-wrap">
         <div>
           <h1 class="text-3xl font-black tracking-tight text-slate-800">🧩 Énigmes</h1>
           <p class="text-sm text-slate-400 mt-1 font-bold">Découvrez et lancez les énigmes disponibles par ville</p>
         </div>
+        <Link
+          href="/historique"
+          class="rounded-xl bg-white/40 border border-white/50 px-5 py-2.5 text-xs font-black uppercase tracking-wider text-slate-500 hover:bg-white/60 shadow-sm transition-all"
+        >
+          📜 Voir mon historique
+        </Link>
       </header>
 
       <section class="rounded-[2.5rem] border border-white/50 bg-white/35 p-6 backdrop-blur-md shadow-[12px_12px_24px_rgba(163,177,198,0.25),-12px_-12px_24px_#ffffff] text-slate-700">
@@ -165,9 +216,12 @@ async function proceedToStartGame() {
                   <div v-if="loc.enigmas && loc.enigmas.length > 0" class="grid gap-4 sm:grid-cols-2">
                     <div v-for="enigma in loc.enigmas" :key="enigma.id" class="rounded-3xl border border-white/50 bg-white/20 p-5 flex flex-col justify-between hover:bg-white/30 transition duration-200 shadow-sm">
                       <div>
-                        <div class="flex items-center justify-between gap-3 mb-3">
+                        <div class="flex items-center justify-between gap-3 mb-3 flex-wrap">
                           <span :class="['inline-flex items-center rounded-xl px-3 py-1 text-xs font-bold uppercase tracking-wider', getDifficultyColor(enigma.difficulty)]">
                             {{ getDifficultyLabel(enigma.difficulty) }}
+                          </span>
+                          <span v-if="getEnigmaStatusConfig(enigma.status).label" :class="['inline-flex items-center gap-1 rounded-xl px-3 py-1 text-xs font-bold uppercase tracking-wider', getEnigmaStatusConfig(enigma.status).class]">
+                            {{ getEnigmaStatusConfig(enigma.status).icon }} {{ getEnigmaStatusConfig(enigma.status).label }}
                           </span>
                         </div>
                         <h4 class="text-base font-black text-slate-800 leading-snug mb-2">{{ enigma.question_text }}</h4>
@@ -191,11 +245,16 @@ async function proceedToStartGame() {
 
                         <button
                           @click="handlePlayEnigma(env, enigma)"
-                          :disabled="isCheckingLocation"
-                          class="rounded-xl bg-gradient-to-br from-cyan-400 to-blue-500 px-4 py-2.5 text-xs font-black uppercase tracking-wider text-white hover:from-cyan-300 hover:to-blue-400 active:scale-95 transition-all duration-200 flex items-center gap-1.5 shadow-sm"
+                          :disabled="isCheckingLocation || getEnigmaStatusConfig(enigma.status).buttonDisabled"
+                          :class="[
+                            'rounded-xl px-4 py-2.5 text-xs font-black uppercase tracking-wider transition-all duration-200 flex items-center gap-1.5 shadow-sm',
+                            getEnigmaStatusConfig(enigma.status).buttonDisabled
+                              ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                              : 'bg-gradient-to-br from-cyan-400 to-blue-500 text-white hover:from-cyan-300 hover:to-blue-400 active:scale-95'
+                          ]"
                         >
                           <span v-if="isCheckingLocation && pendingStartData?.enigma?.id === enigma.id">⏳</span>
-                          <span>Jouer</span>
+                          <span>{{ getEnigmaStatusConfig(enigma.status).buttonText }}</span>
                         </button>
                       </div>
                     </div>

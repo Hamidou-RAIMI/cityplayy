@@ -125,11 +125,16 @@ function closeLogoutConfirm() {
           :class="[
             'flex items-center gap-4 rounded-2xl px-4 py-3 transition-all duration-300 border',
             item.active.some(r => currentPath.value === r)
-              ? 'bg-slate-100/50 border-white/10 text-cyan-600 shadow-[inset_4px_4px_8px_rgba(163,177,198,0.55),inset_-4px_-4px_8px_#ffffff]'
+              ? 'bg-gradient-to-br from-cyan-400 to-blue-500 border-white/10 text-white shadow-[4px_4px_10px_rgba(163,177,198,0.35)]'
               : 'border-transparent text-slate-500 hover:text-slate-800 hover:bg-white/40 hover:shadow-[3px_3px_6px_rgba(163,177,198,0.25),-3px_-3px_6px_#ffffff]'
           ]"
         >
-          <span class="bg-white/60 p-2 rounded-xl border border-white/40 shadow-[2px_2px_5px_rgba(163,177,198,0.15),-2px_-2px_5px_#ffffff]">
+          <span :class="[
+            'p-2 rounded-xl border shadow-[2px_2px_5px_rgba(163,177,198,0.15),-2px_-2px_5px_#ffffff]',
+            item.active.some(r => currentPath.value === r)
+              ? 'bg-white/30 border-white/20'
+              : 'bg-white/60 border-white/40'
+          ]">
             <component :is="item.icon" class="h-5 w-5" />
           </span>
           <span class="font-bold text-sm tracking-wide">{{ item.name }}</span>

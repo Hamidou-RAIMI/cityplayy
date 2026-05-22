@@ -435,7 +435,7 @@ class GameController extends Controller
 
                 DB::table('enigma_user')->updateOrInsert(
                     ['user_id' => $user->id, 'enigma_id' => $enigma->id, 'session_id' => $session->id],
-                    ['solved_at' => now(), 'points' => $pointsAwarded + $penalty, 'updated_at' => now()]
+                    ['solved_at' => now(), 'points' => $pointsAwarded + $penalty, 'status' => 'validee', 'updated_at' => now()]
                 );
             }
         }
@@ -458,7 +458,7 @@ class GameController extends Controller
 
                         DB::table('enigma_user')->updateOrInsert(
                             ['user_id' => $memberId, 'enigma_id' => $enigma->id, 'session_id' => $session->id],
-                            ['solved_at' => now(), 'points' => $pointsAwarded + $penalty, 'updated_at' => now()]
+                            ['solved_at' => now(), 'points' => $pointsAwarded + $penalty, 'status' => 'validee', 'updated_at' => now()]
                         );
                     }
                 }
@@ -485,6 +485,7 @@ class GameController extends Controller
                         ->update([
                             'solved_at' => now(),
                             'points' => $pointsAwarded + $existing->points,
+                            'status' => 'validee',
                             'updated_at' => now(),
                         ]);
                 } else {
@@ -494,6 +495,7 @@ class GameController extends Controller
                         'session_id' => $session->id,
                         'points' => $pointsAwarded,
                         'solved_at' => now(),
+                        'status' => 'validee',
                         'created_at' => now(),
                         'updated_at' => now(),
                     ]);
@@ -554,8 +556,12 @@ class GameController extends Controller
 
         $pointsDeduction = 0;
         $isSkip = false;
+        $isAbandon = false;
         if ($validated['option'] === 'demander_indice') {
             $pointsDeduction = -10;
+        } elseif ($validated['option'] === 'voir_solution') {
+            $pointsDeduction = -30;
+            $isAbandon = true;
         } elseif ($validated['option'] === 'sauter') {
             $pointsDeduction = -20;
             $isSkip = true;
@@ -589,6 +595,10 @@ class GameController extends Controller
                 ];
                 if ($isSkip) {
                     $updateOrInsertData['solved_at'] = now();
+                    $updateOrInsertData['status'] = 'sautée';
+                } elseif ($isAbandon) {
+                    $updateOrInsertData['solved_at'] = now();
+                    $updateOrInsertData['status'] = 'abandonnée';
                 }
 
                 if ($existing) {
@@ -606,7 +616,7 @@ class GameController extends Controller
                 }
             }
 
-            if ($isSkip) {
+            if ($isSkip || $isAbandon) {
                 DB::table('game_sessions')->where('id', $session->id)->update([
                     'solved_count' => DB::raw('solved_count + 1'),
                     'abandoned_count' => DB::raw('abandoned_count + 1'),

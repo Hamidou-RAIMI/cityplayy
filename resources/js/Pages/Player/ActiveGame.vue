@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, onMounted, onUnmounted } from 'vue';
 import { usePage } from '@inertiajs/vue3';
+import PlayerLayout from '@/Layouts/PlayerLayout.vue'
 import axios from 'axios';
 
 // 1. Récupération des données transmises par Inertia depuis GameController@joinGame
@@ -62,6 +63,8 @@ const finalSummaryData = ref(null);
 const isFailureOptionConfirmModalOpen = ref(false);
 const pendingFailureOption = ref(null);
 const pendingFailureOptionPoints = ref(0);
+const isPointsBreakdownModalOpen = ref(false);
+const pointsHistory = ref([]);
 
 const localSessionScore = ref(0);
 const sessionScore = computed(() => {
@@ -115,6 +118,7 @@ const isRefreshingChallenge = ref(false);
 const solvedRecords = ref([]);
 
 let challengeInterval = null;
+let teamInterval = null;
 
 const startChallengePolling = () => {
   if (challengeInterval) clearInterval(challengeInterval);
@@ -129,6 +133,22 @@ const stopChallengePolling = () => {
   if (challengeInterval) {
     clearInterval(challengeInterval);
     challengeInterval = null;
+  }
+};
+
+const startTeamPolling = () => {
+  if (teamInterval) clearInterval(teamInterval);
+  teamInterval = setInterval(() => {
+    if (gameMode.value === 'equipe') {
+      fetchActiveTeam();
+    }
+  }, 10000);
+};
+
+const stopTeamPolling = () => {
+  if (teamInterval) {
+    clearInterval(teamInterval);
+    teamInterval = null;
   }
 };
 
@@ -147,6 +167,7 @@ async function fetchChallengeStatus(silent = false) {
       // Fin de la partie détectée
       if (res.data.session && res.data.session.status === 'termine' && isGameStarted.value) {
         stopChallengePolling();
+        stopTeamPolling();
         if (timerInterval) clearInterval(timerInterval);
 
         if (res.data.session.winner_id === currentUserId.value && res.data.session.abandoned_by) {
@@ -342,8 +363,34 @@ function getOptionLabel(option) {
   }
 }
 
+function addPointsToHistory(action, enigmaTitle, points, description) {
+  pointsHistory.value.push({
+    id: Date.now(),
+    timestamp: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+    action,
+    enigmaTitle,
+    points,
+    description
+  });
+}
+
+function clearPointsHistory() {
+  pointsHistory.value = [];
+}
+
 function handleFailureOption(option) {
   const points = getPointsPenalty(option);
+  const requiredPoints = Math.abs(points);
+  const currentScore = sessionScore.value || localSessionScore.value;
+
+  if (currentScore < requiredPoints) {
+    showNotification(
+      `Vous n'avez pas suffisamment de points (${currentScore} pts) pour cette option ! Vous avez besoin d'au moins ${requiredPoints} pts.`,
+      'error'
+    );
+    return;
+  }
+
   pendingFailureOption.value = option;
   pendingFailureOptionPoints.value = points;
   isFailureOptionConfirmModalOpen.value = true;
@@ -352,6 +399,9 @@ function handleFailureOption(option) {
 async function confirmFailureOption() {
   const option = pendingFailureOption.value;
   isFailureOptionConfirmModalOpen.value = false;
+  const currentEnigma = currentEnigma.value;
+  const enigmaTitle = currentEnigma ? currentEnigma.title : 'Énigme inconnue';
+  const points = getPointsPenalty(option);
 
   try {
     const response = await axios.post('/api/game/action', {
@@ -366,14 +416,19 @@ async function confirmFailureOption() {
         localSessionScore.value = response.data.session_score;
       }
 
+      let description = '';
       if (option === 'voir_solution') {
         revealedSolution.value = response.data.solution;
         showSolution.value = true;
-        showNotification('Solution révélée !', 'success');
+        description = 'Solution révélée';
+        showNotification('Solution révélée ! Passons à la suivante.', 'success');
+        closeSuccessModalAndContinue();
       } else if (option === 'sauter') {
+        description = 'Énigme sautée';
         showNotification('Énigme sautée ! Passons à la suivante.', 'success');
         closeSuccessModalAndContinue();
       } else if (option === 'demander_indice') {
+        description = 'Indice demandé';
         const nextLockedHint = unlockedHints.value.find(h => h.locked);
         if (nextLockedHint) {
           nextLockedHint.locked = false;
@@ -385,6 +440,8 @@ async function confirmFailureOption() {
           await fetchChallengeStatus();
         }
       }
+
+      addPointsToHistory(getOptionLabel(option), enigmaTitle, points, description);
     }
   } catch (error) {
     showNotification(
@@ -542,14 +599,19 @@ onMounted(async () => {
         solvedSteps.value = response.data.solved_steps || [];
         inviteToken.value = response.data.invite_token || '';
         localSessionScore.value = response.data.session_score || 0;
+        clearPointsHistory();
         isGameStarted.value = true;
         
         loadEnigmaData();
         startCountdown();
         if (gameMode.value === 'challenge') {
-  startChallengePolling();
-  fetchChallengeStatus();
-} }else {
+          startChallengePolling();
+          fetchChallengeStatus();
+        }
+        if (gameMode.value === 'equipe') {
+          startTeamPolling();
+          fetchActiveTeam();
+        } }else {
         // Pas de session active en cours : on reste sur la page de config
       }}
      catch (error) {
@@ -578,6 +640,7 @@ onMounted(async () => {
       solvedSteps.value = response.data.solved_steps || [];
       inviteToken.value = response.data.invite_token || '';
       localSessionScore.value = response.data.session_score || 0;
+      clearPointsHistory();
       isGameStarted.value = true;
       
       loadEnigmaData();
@@ -692,6 +755,7 @@ async function handleLaunchGame() {
       solvedSteps.value = [];
       inviteToken.value = response.data.invite_token || '';
       localSessionScore.value = response.data.session_score || 0;
+      clearPointsHistory();
       isGameStarted.value = true;
 
       loadEnigmaData();
@@ -748,6 +812,7 @@ async function confirmAbandonGame() {
   } else {
     // Sinon, afficher juste le modal d'abandon classique
     stopChallengePolling();
+    stopTeamPolling();
     try {
       actionHint.value = 'Arrêt de la partie...';
       await axios.post('/api/game/end', {
@@ -812,6 +877,7 @@ function handleGoToAllEnigmas() {
 
 async function showFinalSummary(reason) {
   stopChallengePolling();
+  stopTeamPolling();
   if (timerInterval) clearInterval(timerInterval);
   
   try {
@@ -871,15 +937,23 @@ function verifyLocation() {
         if (response.data.success) {
           actionHint.value = 'Position validée ! Étape réussie.';
           
+          const previousScore = localSessionScore.value;
           if (response.data.session_score !== undefined) {
             localSessionScore.value = response.data.session_score;
           }
+          const pointsEarned = localSessionScore.value - previousScore;
 
           if (gameMode.value === 'challenge') {
             await fetchChallengeStatus();
           }
 
           const step = steps.value[currentStepIndex.value];
+          const enigmaTitle = step ? (step.location_name || step.enigma?.question_text || 'Étape Réussie !') : 'Énigme inconnue';
+          
+          if (pointsEarned > 0) {
+            addPointsToHistory('Énigme résolue', enigmaTitle, pointsEarned, 'Validation GPS réussie');
+          }
+
           if (step) {
             successEnigmaData.value = {
               title: step.location_name || step.enigma?.question_text || 'Étape Réussie !',
@@ -922,11 +996,13 @@ function unlockHint(index) {
 onUnmounted(() => {
   if (timerInterval) clearInterval(timerInterval);
   stopChallengePolling();
+  stopTeamPolling();
 });
 
 </script>
 
 <template>
+  <PlayerLayout>
   <div class="min-h-screen bg-gradient-to-b from-blue-200 via-white to-blue-200 text-slate-800 px-4 py-5 font-sans relative overflow-hidden">
     <!-- Arrière-plan stylisé pour la profondeur de champ -->
     <div class="absolute -top-40 -left-40 w-96 h-96 bg-cyan-300/10 rounded-full blur-[120px] pointer-events-none"></div>
@@ -1063,7 +1139,16 @@ onUnmounted(() => {
             </div>
             <div class="text-center">
               <p class="text-[10px] uppercase tracking-[0.3em] text-slate-400 font-bold">Score</p>
-              <p class="mt-1 text-3xl font-black text-amber-500">{{ sessionScore }} <span class="text-xs font-bold text-amber-600">pts</span></p>
+              <div class="mt-1 flex items-center justify-center gap-2">
+                <p class="text-3xl font-black text-amber-500">{{ sessionScore }} <span class="text-xs font-bold text-amber-600">pts</span></p>
+                <button
+                  @click="isPointsBreakdownModalOpen = true"
+                  class="p-1.5 rounded-lg bg-white/40 border border-white/50 text-slate-500 hover:bg-white/60 active:scale-90 transition-all text-xs"
+                  title="Détail des points"
+                >
+                  📊
+                </button>
+              </div>
             </div>
             <div class="text-right">
               <p class="text-[10px] uppercase tracking-[0.3em] text-slate-400 font-bold">Progression</p>
@@ -1806,6 +1891,81 @@ onUnmounted(() => {
       </div>
     </div>
 
+    <!-- MODAL DE DÉTAIL DES POINTS (PREMIUM GLASSMORPHISM) -->
+    <div v-if="isPointsBreakdownModalOpen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/30 backdrop-blur-md">
+      <div class="w-full max-w-lg rounded-[2.5rem] border border-white/50 bg-[#e8ecf1]/90 backdrop-blur-md p-6 shadow-[0_25px_70px_rgba(163,177,198,0.35)] space-y-6 overflow-y-auto max-h-[90vh] animate-in fade-in zoom-in-95 duration-200 text-slate-700">
+        
+        <div class="text-center space-y-2">
+          <span class="inline-flex items-center justify-center h-16 w-16 rounded-2xl bg-amber-100 border border-amber-200 text-amber-500 text-3xl mb-2 shadow-sm">
+            📊
+          </span>
+          <h3 class="text-xl font-black tracking-tight text-slate-800">Historique des Points</h3>
+          <p class="text-xs text-slate-500 font-bold leading-relaxed px-2">
+            Suivi détaillé des points gagnés et perdus au cours de la partie.
+          </p>
+        </div>
+
+        <!-- Résumé général -->
+        <div class="rounded-2xl border border-white/50 bg-white/20 p-4 space-y-3">
+          <p class="text-[10px] font-black uppercase tracking-wider text-slate-400">Résumé</p>
+          <div class="grid grid-cols-2 gap-3">
+            <div class="rounded-xl bg-white/30 p-3 text-center">
+              <p class="text-[10px] font-bold text-slate-400 uppercase">Total actuel</p>
+              <p class="text-xl font-black text-amber-600">{{ sessionScore }} <span class="text-xs">pts</span></p>
+            </div>
+            <div class="rounded-xl bg-white/30 p-3 text-center">
+              <p class="text-[10px] font-bold text-slate-400 uppercase">Actions</p>
+              <p class="text-xl font-black text-slate-700">{{ pointsHistory.length }}</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Historique détaillé -->
+        <div class="space-y-3">
+          <p class="text-[10px] font-black uppercase tracking-wider text-slate-400">Historique détaillé</p>
+          
+          <div v-if="pointsHistory.length === 0" class="rounded-2xl border border-dashed border-white/50 bg-white/10 p-5 text-center">
+            <p class="text-xs text-slate-400 font-bold">Aucune action enregistrée pour le moment.</p>
+          </div>
+
+          <div v-else class="space-y-2">
+            <div
+              v-for="item in pointsHistory"
+              :key="item.id"
+              class="rounded-2xl border border-white/50 bg-white/20 p-4 flex items-center justify-between gap-3 animate-in fade-in slide-in-from-left-2 duration-200"
+            >
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-2 mb-1">
+                  <span class="text-xs font-black" :class="item.points >= 0 ? 'text-emerald-600' : 'text-red-600'">
+                    {{ item.points >= 0 ? '+' : '' }}{{ item.points }} pts
+                  </span>
+                  <span class="text-[10px] text-slate-400 font-bold">{{ item.timestamp }}</span>
+                </div>
+                <p class="text-sm font-black text-slate-700 truncate">{{ item.action }}</p>
+                <p class="text-xs text-slate-500 truncate">{{ item.enigmaTitle }}</p>
+                <p v-if="item.description" class="text-[10px] text-slate-400 mt-0.5">{{ item.description }}</p>
+              </div>
+              <div class="flex-shrink-0">
+                <span :class="item.points >= 0 ? 'text-emerald-400' : 'text-red-400'" class="text-lg">
+                  {{ item.points >= 0 ? '✔️' : '➖' }}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bouton de fermeture -->
+        <div class="pt-2">
+          <button
+            @click="isPointsBreakdownModalOpen = false"
+            class="w-full py-4 rounded-xl bg-white/40 border border-white/50 text-xs font-black uppercase tracking-wider text-slate-600 transition shadow-sm active:scale-95"
+          >
+            Fermer
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- Notification Toasts (Centré en haut de l'écran) -->
     <div class="fixed top-5 left-1/2 -translate-x-1/2 z-50 space-y-3 max-w-md w-[90%] pointer-events-none">
       <div
@@ -1820,6 +1980,7 @@ onUnmounted(() => {
       </div>
     </div>
   </div>
+  </PlayerLayout>
 </template>
 
 <style>

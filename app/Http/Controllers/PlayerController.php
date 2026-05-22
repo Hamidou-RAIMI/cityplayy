@@ -80,7 +80,16 @@ class PlayerController extends Controller
 
     public function enigmas()
     {
-        $environments = Environment::with('locations.enigmas')->get()->map(function ($env) {
+        $player = Auth::user();
+        
+        // Récupérer les statuts des énigmes pour l'utilisateur courant
+        $enigmaStatuses = \Illuminate\Support\Facades\DB::table('enigma_user')
+            ->where('user_id', $player->id)
+            ->select('enigma_id', 'status')
+            ->get()
+            ->keyBy('enigma_id');
+        
+        $environments = Environment::with('locations.enigmas')->get()->map(function ($env) use ($enigmaStatuses) {
             $firstLoc = $env->locations->sortBy('order')->first();
             $centerCoords = null;
             if ($firstLoc) {
@@ -100,6 +109,14 @@ class PlayerController extends Controller
                 }
             }
             $env->center_coords = $centerCoords;
+            
+            // Ajouter le statut à chaque énigme
+            foreach ($env->locations as $loc) {
+                foreach ($loc->enigmas as $enigma) {
+                    $enigma->status = $enigmaStatuses->get($enigma->id)?->status ?? null;
+                }
+            }
+            
             return $env;
         });
         

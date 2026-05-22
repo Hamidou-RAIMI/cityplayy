@@ -62,6 +62,16 @@ const difficultyLabel = computed(() => difficulties.value.find(level => level.va
 
 onMounted(async () => {
   try {
+    const sessionCheck = await axios.post('/api/game/start', {});
+    if (sessionCheck.data.success && sessionCheck.data.has_active_session) {
+      router.visit('/game');
+      return;
+    }
+  } catch (e) {
+    console.log('Pas de session active');
+  }
+  
+  try {
     const response = await fetch('/api/villes', {
       method: 'GET',
       headers: {
@@ -285,13 +295,26 @@ function handleViewChallenges() {
           <span class="rounded-xl bg-slate-200/50 border border-white/40 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.25em] text-cyan-600 shadow-[inset_1px_1px_3px_rgba(0,0,0,0.05)]">Mode Jeu</span>
         </div>
 
-        <button
-          @click="handleStartGame"
-          class="mt-6 inline-flex w-full items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-400 to-blue-500 px-6 py-4 text-base font-extrabold text-white shadow-[2px_2px_8px_rgba(163,177,198,0.35)] hover:from-cyan-300 hover:to-blue-400 active:scale-95 transition-all duration-300"
-        >
-          Démarrer le jeu
-        </button>
-        
+        <div class="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button
+            @click="handleStartGame"
+            class="inline-flex w-full items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-400 to-blue-500 px-6 py-4 text-base font-extrabold text-white shadow-[2px_2px_8px_rgba(163,177,198,0.35)] hover:from-cyan-300 hover:to-blue-400 active:scale-95 transition-all duration-300"
+          >
+            Démarrer le jeu
+          </button>
+          <Link
+            href="/enigmes"
+            class="inline-flex w-full items-center justify-center rounded-2xl bg-white/60 border border-white/50 px-6 py-4 text-base font-extrabold text-slate-700 shadow-[2px_2px_8px_rgba(163,177,198,0.2)] hover:bg-white/70 active:scale-95 transition-all duration-300"
+          >
+            Voir mes énigmes
+          </Link>
+          <Link
+            href="/historique"
+            class="inline-flex w-full items-center justify-center rounded-2xl bg-white/60 border border-white/50 px-6 py-4 text-base font-extrabold text-slate-700 shadow-[2px_2px_8px_rgba(163,177,198,0.2)] hover:bg-white/70 active:scale-95 transition-all duration-300"
+          >
+            Voir mon historique
+          </Link>
+        </div>
       </section>
 
       <!-- Active Challenges Card -->
