@@ -20,6 +20,8 @@
         "vue": "^3.4.0"
     },
     "dependencies": {
+        "leaflet": "^1.9.4",
+        "lodash": "^4.18.1",
         "lucide-vue-next": "^1.0.0"
     }
 }

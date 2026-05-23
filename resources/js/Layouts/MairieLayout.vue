@@ -16,7 +16,8 @@ import {
   LogOut,
   X,
   Menu,
-  Bell
+  Bell,
+  Award
 } from 'lucide-vue-next';
 
 const sidebarOpen = ref(false);
@@ -24,20 +25,12 @@ const currentPath = computed(() => route().current());
 const showLogoutConfirm = ref(false);
 
 const navItems = [
-  { name: 'Dashboard', icon: '', route: 'mairie.dashboard', active: ['mairie.dashboard'] },
-  { name: 'Lieux', icon: '', route: 'mairie.locations', active: ['mairie.locations', 'mairie.locations.create'] },
-  { name: 'Énigmes', icon: '', route: 'mairie.enigmas', active: ['mairie.enigmas', 'mairie.enigmas.create'] },
-  { name: 'Parcours', icon: '', route: 'mairie.games', active: ['mairie.games', 'mairie.games.create'] },
-  { name: 'Équipes', icon: '', route: 'mairie.teams', active: ['mairie.teams'] },
-  { name: 'Événements', icon: '', route: 'mairie.events', active: ['mairie.events'] },
-  { name: 'Analytics', icon: '', route: 'mairie.analytics', active: ['mairie.analytics'] },
-  { name: 'Signalements', icon: '', route: 'mairie.reports', active: ['mairie.reports'] },
-  { name: 'Paramètres', icon: '', route: 'mairie.settings', active: ['mairie.settings'] },
-  //******************************* */
   { name: 'Dashboard', icon: LayoutDashboard, route: 'mairie.dashboard', active: ['mairie.dashboard'] },
   { name: 'Lieux', icon: MapPin, route: 'mairie.locations', active: ['mairie.locations', 'mairie.locations.create'] },
   { name: 'Énigmes', icon: Puzzle, route: 'mairie.enigmas', active: ['mairie.enigmas', 'mairie.enigmas.create'] },
   { name: 'Parcours', icon: Gamepad2, route: 'mairie.games', active: ['mairie.games', 'mairie.games.create'] },
+  { name: 'Trophées', icon: Award, route: 'mairie.trophies', active: ['mairie.trophies'] },
+  { name: 'Joueurs', icon: Users, route: 'mairie.players', active: ['mairie.players'] },
   { name: 'Équipes', icon: Users, route: 'mairie.teams', active: ['mairie.teams'] },
   { name: 'Événements', icon: Calendar, route: 'mairie.events', active: ['mairie.events'] },
   { name: 'Analytics', icon: TrendingUp, route: 'mairie.analytics', active: ['mairie.analytics'] },

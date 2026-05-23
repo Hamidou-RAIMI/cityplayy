@@ -10,12 +10,23 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password', 'role', 'password_changed', 'two_factor_code', 'two_factor_expires_at'])]
+#[Fillable(['name', 'email', 'password', 'role', 'password_changed', 'two_factor_code', 'two_factor_expires_at', 'profile_photo_path'])]
 #[Hidden(['password', 'remember_token', 'two_factor_code', 'two_factor_expires_at'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
+
+    protected $appends = [
+        'profile_photo_url',
+    ];
+
+    public function getProfilePhotoUrlAttribute()
+    {
+        return $this->profile_photo_path
+            ? asset('storage/' . $this->profile_photo_path)
+            : 'https://ui-avatars.com/api/?name=' . urlencode($this->name) . '&color=7F9CF5&background=EBF4FF';
+    }
 
     public function environments()
     {
@@ -35,6 +46,20 @@ class User extends Authenticatable
     public function gameSessions()
     {
         return $this->hasMany(GameSession::class);
+    }
+
+    public function enigmas()
+    {
+        return $this->belongsToMany(Enigma::class, 'enigma_user', 'user_id', 'enigma_id')
+            ->withPivot('points', 'solved_at', 'abandoned_at', 'is_new', 'session_id')
+            ->withTimestamps();
+    }
+
+    public function trophies()
+    {
+        return $this->belongsToMany(Trophy::class, 'trophy_user')
+                    ->withPivot('earned_at')
+                    ->withTimestamps();
     }
 
     /**

@@ -16,8 +16,24 @@
 
         <div>
           <label class="text-xs font-black uppercase tracking-widest text-slate-500 mb-1 block px-1">Nom du Lieu</label>
-          <input type="text" v-model="form.name" class="w-full bg-white/50 border border-white/50 rounded-xl px-4 py-3 text-sm text-slate-700 shadow-[inset_1px_1px_3px_rgba(0,0,0,0.05)] focus:border-cyan-500 focus:ring-cyan-500 font-bold outline-none transition-all placeholder:text-slate-400" placeholder="Ex: Place Amazon" required />
+          <input 
+            type="text" 
+            v-model="form.name" 
+            class="w-full bg-white/50 border border-white/50 rounded-xl px-4 py-3 text-sm text-slate-700 shadow-[inset_1px_1px_3px_rgba(0,0,0,0.05)] focus:border-cyan-500 focus:ring-cyan-500 font-bold outline-none transition-all placeholder:text-slate-400" 
+            placeholder="Ex: Place Amazon" 
+            required 
+          />
           <p v-if="form.errors.name" class="text-xs text-red-500 font-bold mt-1">{{ form.errors.name }}</p>
+        </div>
+
+        <div>
+          <label class="text-xs font-black uppercase tracking-widest text-slate-500 mb-1 block px-1">Localisation (Carte)</label>
+          <MapPicker 
+            ref="mapPickerRef"
+            :latitude="form.latitude" 
+            :longitude="form.longitude" 
+            @update:location="updateLocation"
+          />
         </div>
 
         <div class="grid grid-cols-2 gap-4">
@@ -74,19 +90,40 @@
 </template>
 
 <script setup>
+import { ref, watch } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import { Link } from '@inertiajs/vue3';
 import MairieLayout from '@/Layouts/MairieLayout.vue';
+import MapPicker from '@/Components/MapPicker.vue';
+import debounce from 'lodash/debounce';
+
+const mapPickerRef = ref(null);
 
 const form = useForm({
   name: '',
   order: '',
-  latitude: '',
-  longitude: '',
+  latitude: '6.3708',
+  longitude: '2.3925',
   description: '',
   history: '',
   image: null,
 });
+
+// Recherche automatique avec debounce
+const debouncedSearch = debounce((query) => {
+  if (mapPickerRef.value) {
+    mapPickerRef.value.searchByAddress(query);
+  }
+}, 800);
+
+watch(() => form.name, (newName) => {
+  debouncedSearch(newName);
+});
+
+function updateLocation({ latitude, longitude }) {
+  form.latitude = latitude;
+  form.longitude = longitude;
+}
 
 function handleFileChange(event) {
   form.image = event.target.files[0];

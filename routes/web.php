@@ -47,7 +47,10 @@ Route::middleware(['auth', '2fa.verified', 'check.role:joueur'])->group(function
     Route::get('/classement', [PlayerController::class, 'ranking'])->name('player.ranking');
     Route::get('/notifications', [PlayerController::class, 'notifications'])->name('player.notifications');
     Route::get('/profil', [PlayerController::class, 'profile'])->name('player.profile');
+    Route::post('/profil/photo', [PlayerController::class, 'updatePhoto'])->name('player.profile.photo.update');
+    Route::delete('/profil/photo', [PlayerController::class, 'deletePhoto'])->name('player.profile.photo.delete');
     Route::get('/historique', [PlayerController::class, 'history'])->name('player.history');
+    Route::get('/palmares', [PlayerController::class, 'trophies'])->name('player.trophies');
     Route::get('/game', [PlayerController::class, 'home'])->name('player.game');
 
     // 1. Quand le joueur clique sur le lien WhatsApp de la mairie (Rendu Inertia via joinGame)
@@ -110,6 +113,11 @@ Route::middleware(['auth', 'check.role:mairie'])->group(function () {
         Route::get('/mairie/lieux', [MairieController::class, 'locations'])->name('mairie.locations');
         Route::get('/mairie/enigmes', [MairieController::class, 'enigmas'])->name('mairie.enigmas');
         Route::get('/mairie/parcours', [MairieController::class, 'games'])->name('mairie.games');
+        Route::get('/mairie/joueurs', [MairieController::class, 'players'])->name('mairie.players');
+        Route::get('/mairie/trophies', [MairieController::class, 'trophies'])->name('mairie.trophies');
+        Route::post('/mairie/trophies', [MairieController::class, 'storeTrophy'])->name('mairie.trophies.store');
+        Route::put('/mairie/trophies/{trophy}', [MairieController::class, 'updateTrophy'])->name('mairie.trophies.update');
+        Route::delete('/mairie/trophies/{trophy}', [MairieController::class, 'destroyTrophy'])->name('mairie.trophies.destroy');
         Route::get('/mairie/equipes', [MairieController::class, 'teams'])->name('mairie.teams');
         Route::get('/mairie/evenements', [MairieController::class, 'events'])->name('mairie.events');
         Route::get('/mairie/analytics', [MairieController::class, 'analytics'])->name('mairie.analytics');
@@ -129,6 +137,7 @@ Route::middleware(['auth', 'check.role:mairie'])->group(function () {
 
         // Génération de l'invitation unique
         Route::post('/mairie/invitations', [TeamController::class, 'generateInvite'])->name('mairie.invitations.generate');
+        Route::post('/mairie/invitations/bulk-share', [MairieController::class, 'bulkShareInvitation'])->name('mairie.invitations.bulk-share');
     });
 });
 

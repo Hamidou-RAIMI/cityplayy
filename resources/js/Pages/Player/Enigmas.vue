@@ -49,6 +49,16 @@ function getDifficultyLabel(difficulty) {
   }
 }
 
+function getStatusEmoji(status) {
+  switch(status) {
+    case 'new': return '✨';
+    case 'playing': return '⏳';
+    case 'abandoned': return '❌';
+    case 'solved': return '✅';
+    default: return '🧩';
+  }
+}
+
 function getDistanceInMeters(lat1, lon1, lat2, lon2) {
   const R = 6371000;
   const dLat = (lat2 - lat1) * Math.PI / 180;
@@ -165,10 +175,16 @@ async function proceedToStartGame() {
                   <div v-if="loc.enigmas && loc.enigmas.length > 0" class="grid gap-4 sm:grid-cols-2">
                     <div v-for="enigma in loc.enigmas" :key="enigma.id" class="rounded-3xl border border-white/50 bg-white/20 p-5 flex flex-col justify-between hover:bg-white/30 transition duration-200 shadow-sm">
                       <div>
-                        <div class="flex items-center justify-between gap-3 mb-3">
-                          <span :class="['inline-flex items-center rounded-xl px-3 py-1 text-xs font-bold uppercase tracking-wider', getDifficultyColor(enigma.difficulty)]">
-                            {{ getDifficultyLabel(enigma.difficulty) }}
-                          </span>
+                        <div class="flex items-center justify-between gap-3 mb-3 flex-wrap">
+                          <div class="flex items-center gap-2">
+                            <span :class="['inline-flex items-center rounded-xl px-3 py-1 text-xs font-bold uppercase tracking-wider', getDifficultyColor(enigma.difficulty)]">
+                              {{ getDifficultyLabel(enigma.difficulty) }}
+                            </span>
+                            <!-- Badge de statut de l'énigme -->
+                            <span v-if="enigma.status" :class="['inline-flex items-center rounded-xl px-2.5 py-1 text-xs font-bold uppercase tracking-wider', enigma.status_color]">
+                              {{ getStatusEmoji(enigma.status) }} {{ enigma.status_label }}
+                            </span>
+                          </div>
                         </div>
                         <h4 class="text-base font-black text-slate-800 leading-snug mb-2">{{ enigma.question_text }}</h4>
                         <p v-if="enigma.description" class="text-slate-500 text-xs mb-4 leading-relaxed font-medium">

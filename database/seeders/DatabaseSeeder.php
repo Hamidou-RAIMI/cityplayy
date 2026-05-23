@@ -15,6 +15,9 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        $this->call(CityplaySeeder::class);
+        $this->call([
+            CityplaySeeder::class,
+            TrophySeeder::class,
+        ]);
     }
 }

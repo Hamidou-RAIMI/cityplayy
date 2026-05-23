@@ -8,9 +8,14 @@ use App\Models\Environment;
 use App\Models\Enigma;
 use App\Models\Location;
 use App\Models\Team;
+use App\Models\Trophy;
+use App\Notifications\GameInvitationNotification;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 use Carbon\Carbon;
+use App\Models\User;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 
 class MairieController extends Controller
 {
@@ -101,7 +106,7 @@ class MairieController extends Controller
                     ->where('environments.mairie_id', $mairieId)
                     ->count(),
                 
-                'players' => DB::table('game_sessions')->count(), 
+                'players' => \App\Models\GameSession::whereIn('environment_id', $environmentIds)->distinct('user_id')->count('user_id'), 
                 'totalLocations' => $totalLocations,
                 'totalEnigmas' => $totalEnigmas,
                 'totalTeams' => $totalTeams,
@@ -156,13 +161,160 @@ class MairieController extends Controller
     public function teams()
     {
         $mairie = Auth::user();
-        $environments = $mairie->environments;
-        $environmentIds = $environments->pluck('id');
-        $teams = Team::whereIn('environment_id', $environmentIds)->with('environment', 'members')->get();
+        $environmentIds = $mairie->environments->pluck('id');
+        
+        $teams = Team::whereIn('environment_id', $environmentIds)
+            ->with(['environment', 'users', 'creator'])
+            ->orderBy('created_at', 'desc')
+            ->get()
+            ->map(function ($team) {
+                return [
+                    'id' => $team->id,
+                    'name' => $team->name,
+                    'environment_name' => $team->environment->name,
+                    'creator_name' => $team->creator->name,
+                    'members_count' => $team->users->count(),
+                    'members' => $team->users->map(function($user) {
+                        return [
+                            'name' => $user->name,
+                            'email' => $user->email,
+                            'profile_photo_url' => $user->profile_photo_url,
+                        ];
+                    }),
+                    'date' => $team->created_at->format('d/m/Y'),
+                ];
+            });
 
         return Inertia::render('Mairie/Teams', [
             'teams' => $teams,
         ]);
+    }
+
+    public function players()
+    {
+        $mairie = Auth::user();
+        $environmentIds = $mairie->environments->pluck('id');
+
+        // Récupérer les sessions de jeu liées aux environnements de cette mairie
+        $sessions = \App\Models\GameSession::whereIn('environment_id', $environmentIds)
+            ->with(['user', 'environment'])
+            ->orderBy('created_at', 'desc')
+            ->get()
+            ->map(function ($session) use ($mairie) {
+                // Trophées gagnés par cet utilisateur pour CETTE mairie
+                $earnedTrophies = $session->user->trophies()
+                    ->where('mairie_id', $mairie->id)
+                    ->get();
+
+                return [
+                    'id' => $session->id,
+                    'player_name' => $session->user->name,
+                    'player_email' => $session->user->email,
+                    'player_photo_url' => $session->user->profile_photo_url,
+                    'environment_name' => $session->environment->name,
+                    'mode' => $session->mode,
+                    'score' => $session->score,
+                    'solved_count' => $session->solved_count,
+                    'abandoned_count' => $session->abandoned_count,
+                    'status' => $session->status,
+                    'date' => $session->created_at->format('d/m/Y H:i'),
+                    'trophies' => $earnedTrophies,
+                    'total_mairie_points' => DB::table('enigma_user')
+                        ->join('game_sessions', 'enigma_user.session_id', '=', 'game_sessions.id')
+                        ->where('enigma_user.user_id', $session->user_id)
+                        ->where('game_sessions.environment_id', $session->environment_id)
+                        ->sum('enigma_user.points'),
+                ];
+            });
+
+        return Inertia::render('Mairie/Players', [
+            'sessions' => $sessions,
+        ]);
+    }
+
+    public function trophies()
+    {
+        $mairie = Auth::user();
+        $trophies = Trophy::where('mairie_id', $mairie->id)
+            ->orWhereNull('mairie_id') // Inclure les trophées globaux
+            ->orderBy('min_points', 'asc')
+            ->get();
+
+        return Inertia::render('Mairie/Trophies', [
+            'trophies' => $trophies,
+        ]);
+    }
+
+    public function storeTrophy(Request $request)
+    {
+        $validated = $request->validate([
+            'title' => 'required|string|max:255',
+            'description' => 'required|string',
+            'min_points' => 'required|integer|min:0',
+            'image' => 'nullable|image|max:2048',
+        ]);
+
+        $imagePath = null;
+        if ($request->hasFile('image')) {
+            $imagePath = $request->file('image')->store('trophies', 'public');
+        }
+
+        Trophy::create([
+            'mairie_id' => Auth::id(),
+            'title' => $validated['title'],
+            'description' => $validated['description'],
+            'min_points' => $validated['min_points'],
+            'image_path' => $imagePath,
+        ]);
+
+        return back()->with('success', 'Trophée créé avec succès.');
+    }
+
+    public function updateTrophy(Request $request, Trophy $trophy)
+    {
+        // Vérifier que le trophée appartient à la mairie
+        if ($trophy->mairie_id !== Auth::id()) {
+            abort(403);
+        }
+
+        $validated = $request->validate([
+            'title' => 'required|string|max:255',
+            'description' => 'required|string',
+            'min_points' => 'required|integer|min:0',
+            'image' => 'nullable|image|max:2048',
+        ]);
+
+        $data = [
+            'title' => $validated['title'],
+            'description' => $validated['description'],
+            'min_points' => $validated['min_points'],
+        ];
+
+        if ($request->hasFile('image')) {
+            if ($trophy->image_path) {
+                Storage::disk('public')->delete($trophy->image_path);
+            }
+            $data['image_path'] = $request->file('image')->store('trophies', 'public');
+        }
+
+        $trophy->update($data);
+
+        return back()->with('success', 'Trophée mis à jour avec succès.');
+    }
+
+    public function destroyTrophy(Trophy $trophy)
+    {
+        if ($trophy->mairie_id !== Auth::id()) {
+            abort(403);
+        }
+
+        if ($trophy->image_path) {
+            Storage::disk('public')->delete($trophy->image_path);
+        }
+
+        $trophy->delete();
+
+        return back()->with('success', 'Trophée supprimé avec succès.');
     }
 
     public function events()
@@ -196,6 +348,27 @@ class MairieController extends Controller
     public function reports()
     {
         return Inertia::render('Mairie/Reports');
+    }
+
+    public function bulkShareInvitation(Request $request)
+    {
+        $request->validate([
+            'url' => 'required|url',
+        ]);
+
+        $mairie = Auth::user();
+        $cityName = $mairie->name;
+
+        // Récupérer tous les utilisateurs ayant le rôle 'joueur'
+        $players = User::where('role', 'joueur')->get();
+
+        if ($players->isEmpty()) {
+            return back()->with('error', 'Aucun joueur trouvé pour le partage.');
+        }
+
+        Notification::send($players, new GameInvitationNotification($request->url, $cityName));
+
+        return back()->with('success', "L'invitation a été envoyée à tous les joueurs (" . $players->count() . ").");
     }
 
     public function settings()

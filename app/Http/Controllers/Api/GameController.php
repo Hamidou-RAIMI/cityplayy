@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
+use App\Services\TrophyService;
+
 class GameController extends Controller
 {
 
@@ -441,7 +443,7 @@ public function joinGame($token)
 
                 DB::table('enigma_user')->updateOrInsert(
                     ['user_id' => $user->id, 'enigma_id' => $enigma->id, 'session_id' => $session->id],
-                    ['solved_at' => now(), 'points' => $pointsAwarded + $penalty, 'updated_at' => now()]
+                    ['solved_at' => now(), 'is_new' => false, 'points' => $pointsAwarded + $penalty, 'updated_at' => now()]
                 );
             }
         }
@@ -464,7 +466,7 @@ public function joinGame($token)
 
                         DB::table('enigma_user')->updateOrInsert(
                             ['user_id' => $memberId, 'enigma_id' => $enigma->id, 'session_id' => $session->id],
-                            ['solved_at' => now(), 'points' => $pointsAwarded + $penalty, 'updated_at' => now()]
+                            ['solved_at' => now(), 'is_new' => false, 'points' => $pointsAwarded + $penalty, 'updated_at' => now()]
                         );
                     }
                 }
@@ -490,6 +492,7 @@ public function joinGame($token)
                         ->where('id', $existing->id)
                         ->update([
                             'solved_at' => now(),
+                            'is_new' => false,
                             'points' => $pointsAwarded + $existing->points,
                             'updated_at' => now(),
                         ]);
@@ -500,6 +503,7 @@ public function joinGame($token)
                         'session_id' => $session->id,
                         'points' => $pointsAwarded,
                         'solved_at' => now(),
+                        'is_new' => false,
                         'created_at' => now(),
                         'updated_at' => now(),
                     ]);
@@ -520,11 +524,31 @@ public function joinGame($token)
                 ->sum('points');
         }
 
+        // Vérification des trophées si on est en mode challenge
+        $newTrophies = [];
+        if ($session->mode === 'challenge') {
+            // Récupérer la mairie associée à l'environnement de la session
+            $environment = DB::table('environments')->where('id', $session->environment_id)->first();
+            
+            if ($environment && $environment->mairie_id) {
+                $mairieChallengeScore = DB::table('enigma_user')
+                    ->join('game_sessions', 'enigma_user.session_id', '=', 'game_sessions.id')
+                    ->where('enigma_user.user_id', $user->id)
+                    ->where('game_sessions.mode', 'challenge')
+                    ->where('game_sessions.environment_id', $session->environment_id) // Points gagnés dans cette ville
+                    ->sum('enigma_user.points');
+
+                $trophyService = new TrophyService();
+                $newTrophies = $trophyService->checkAndAwardTrophies($user, (int)$mairieChallengeScore, $environment->mairie_id);
+            }
+        }
+
         return response()->json([
             'success' => true,
             'message' => 'Étape validée.',
             'points_awarded' => $pointsAwarded,
             'session_score' => (int)$myScore,
+            'new_trophies' => $newTrophies,
             'location' => [
                 'name' => $location->name,
                 'description' => Str::limit($location->description, 500),
@@ -594,7 +618,8 @@ public function joinGame($token)
                     'updated_at' => now(),
                 ];
                 if ($isSkip) {
-                    $updateOrInsertData['solved_at'] = now();
+                    $updateOrInsertData['abandoned_at'] = now();
+                    $updateOrInsertData['is_new'] = false;
                 }
 
                 if ($existing) {
@@ -658,6 +683,7 @@ public function joinGame($token)
     $validated = $request->validate([
         'session_id' => ['required', 'integer', 'exists:game_sessions,id'],
         'action' => ['required', 'string', 'in:pause,terminate'],
+        'current_enigma_id' => ['nullable', 'integer', 'exists:enigmas,id'],
         'time_remaining' => ['nullable', 'integer', 'min:0'],
         'current_latitude' => ['nullable', 'numeric', 'between:-90,90'],
         'current_longitude' => ['nullable', 'numeric', 'between:-180,180'],
@@ -701,6 +727,40 @@ public function joinGame($token)
     }
 
     // ----------- TERMINER -----------
+    
+    // Si une énigme actuelle est fournie, la marquer comme abandonnée
+    if (!empty($validated['current_enigma_id'])) {
+        $existing = DB::table('enigma_user')
+            ->where('user_id', $user->id)
+            ->where('enigma_id', $validated['current_enigma_id'])
+            ->where('session_id', $session->id)
+            ->first();
+
+        if ($existing) {
+            // L'énigme a déjà un record, la marquer comme abandonnée si pas déjà résolue
+            if (!$existing->solved_at) {
+                DB::table('enigma_user')
+                    ->where('id', $existing->id)
+                    ->update([
+                        'abandoned_at' => now(),
+                        'is_new' => false,
+                        'updated_at' => now(),
+                    ]);
+            }
+        } else {
+            // Créer un record pour marquer l'énigme comme abandonnée
+            DB::table('enigma_user')->insert([
+                'user_id' => $user->id,
+                'enigma_id' => $validated['current_enigma_id'],
+                'session_id' => $session->id,
+                'points' => 0,
+                'abandoned_at' => now(),
+                'is_new' => false,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+    }
 
     $missedLocations = [];
 

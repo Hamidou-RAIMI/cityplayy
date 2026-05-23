@@ -8,10 +8,57 @@ use App\Models\GameSession;
 use App\Models\Location;
 use App\Models\Team;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
+use Illuminate\Http\Request;
+use Illuminate\Http\RedirectResponse;
 
 class PlayerController extends Controller
 {
+    public function profile()
+    {
+        $player = Auth::user();
+        return Inertia::render('Player/Profile', [
+            'user' => $player
+        ]);
+    }
+
+    /**
+     * Update the user's profile photo.
+     */
+    public function updatePhoto(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'photo' => ['required', 'image', 'max:2048'],
+        ]);
+
+        $user = $request->user();
+
+        if ($user->profile_photo_path) {
+            Storage::disk('public')->delete($user->profile_photo_path);
+        }
+
+        $path = $request->file('photo')->store('profile-photos', 'public');
+        $user->update(['profile_photo_path' => $path]);
+
+        return back()->with('success', 'Photo de profil mise à jour.');
+    }
+
+    /**
+     * Delete the user's profile photo.
+     */
+    public function deletePhoto(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+
+        if ($user->profile_photo_path) {
+            Storage::disk('public')->delete($user->profile_photo_path);
+            $user->update(['profile_photo_path' => null]);
+        }
+
+        return back()->with('success', 'Photo de profil supprimée.');
+    }
+
     public function home()
     {
         $player = Auth::user();
@@ -80,7 +127,8 @@ class PlayerController extends Controller
 
     public function enigmas()
     {
-        $environments = Environment::with('locations.enigmas')->get()->map(function ($env) {
+        $user = Auth::user();
+        $environments = Environment::with('locations.enigmas')->get()->map(function ($env) use ($user) {
             $firstLoc = $env->locations->sortBy('order')->first();
             $centerCoords = null;
             if ($firstLoc) {
@@ -100,6 +148,16 @@ class PlayerController extends Controller
                 }
             }
             $env->center_coords = $centerCoords;
+            
+            // Ajouter le statut pour chaque énigme
+            $env->locations->each(function ($location) use ($user) {
+                $location->enigmas->each(function ($enigma) use ($user) {
+                    $enigma->status = $enigma->getStatusForUser($user->id);
+                    $enigma->status_label = $enigma->getStatusLabel($enigma->status);
+                    $enigma->status_color = $enigma->getStatusColor($enigma->status);
+                });
+            });
+            
             return $env;
         });
         
@@ -128,15 +186,6 @@ class PlayerController extends Controller
     public function notifications()
     {
         return Inertia::render('Player/Notifications');
-    }
-
-    public function profile()
-    {
-        $player = Auth::user();
-        
-        return Inertia::render('Player/Profile', [
-            'player' => $player,
-        ]);
     }
 
     public function history()
@@ -172,6 +221,35 @@ class PlayerController extends Controller
 
         return Inertia::render('Player/History', [
             'gameSessions' => $gameSessions,
+        ]);
+    }
+
+    public function trophies()
+    {
+        $player = Auth::user();
+        
+        // Trophées obtenus par le joueur
+        $earnedTrophies = $player->trophies()
+            ->with('mairie')
+            ->get();
+
+        // On récupère aussi les trophées disponibles pour les villes où il a joué
+        $environmentIds = \App\Models\GameSession::where('user_id', $player->id)
+            ->distinct('environment_id')
+            ->pluck('environment_id');
+        
+        $mairieIds = \App\Models\Environment::whereIn('id', $environmentIds)
+            ->pluck('mairie_id');
+
+        $availableTrophies = \App\Models\Trophy::whereIn('mairie_id', $mairieIds)
+            ->orWhereNull('mairie_id')
+            ->with('mairie')
+            ->orderBy('min_points', 'asc')
+            ->get();
+
+        return Inertia::render('Player/Trophies', [
+            'earnedTrophies' => $earnedTrophies,
+            'availableTrophies' => $availableTrophies,
         ]);
     }
 }

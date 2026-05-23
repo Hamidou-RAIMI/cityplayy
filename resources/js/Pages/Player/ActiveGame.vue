@@ -2,6 +2,7 @@
 import { computed, ref, onMounted, onUnmounted } from 'vue';
 import { usePage } from '@inertiajs/vue3';
 import axios from 'axios';
+import TrophyEarnedModal from '@/Components/TrophyEarnedModal.vue';
 
 // 1. Récupération des données transmises par Inertia depuis GameController@joinGame
 const props = defineProps({
@@ -57,6 +58,7 @@ const abandonEnigmaData = ref(null);
 const isSuccessModalOpen = ref(false);
 const successEnigmaData = ref(null);
 const challengeWinData = ref(false);
+const earnedTrophies = ref([]);
 
 const localSessionScore = ref(0);
 const sessionScore = computed(() => {
@@ -702,13 +704,14 @@ async function confirmAbandonGame() {
   try {
     actionHint.value = 'Arrêt de la partie...';
     // 1. Notifier le back-end via le bon endpoint
+    const step = steps.value[currentStepIndex.value];
     await axios.post('/api/game/end', {
       session_id: sessionId.value,
-      action: 'terminate'
+      action: 'terminate',
+      current_enigma_id: step?.enigma?.id || currentEnigmaId.value
     });
     
     // 2. Extraire les détails de l'énigme active
-    const step = steps.value[currentStepIndex.value];
     if (step) {
       abandonEnigmaData.value = {
         title: step.location_name || step.enigma?.question_text || 'Énigme active',
@@ -801,6 +804,10 @@ function verifyLocation() {
           
           if (response.data.session_score !== undefined) {
             localSessionScore.value = response.data.session_score;
+          }
+
+          if (response.data.new_trophies && response.data.new_trophies.length > 0) {
+            earnedTrophies.value = response.data.new_trophies;
           }
 
           if (gameMode.value === 'challenge') {
@@ -1581,6 +1588,12 @@ onUnmounted(() => {
           </div>
         </div>
     </div>
+
+    <!-- MODAL DE TROPHÉES -->
+    <TrophyEarnedModal 
+      :trophies="earnedTrophies" 
+      @close="earnedTrophies = []" 
+    />
 
     <!-- Notification Toasts (Centré en haut de l'écran) -->
     <div class="fixed top-5 left-1/2 -translate-x-1/2 z-50 space-y-3 max-w-md w-[90%] pointer-events-none">

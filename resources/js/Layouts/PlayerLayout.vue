@@ -15,7 +15,8 @@ import {
   LogOut,
   X,
   LayoutDashboard,
-  History
+  History,
+  Award
 } from 'lucide-vue-next';
 
 const currentPath = computed(() => route().current());
@@ -27,6 +28,7 @@ const navItems = [
   { name: 'Carte', icon: Map, route: 'player.map', active: ['player.map'] },
   { name: 'Énigmes', icon: Puzzle, route: 'player.enigmas', active: ['player.enigmas'] },
   { name: 'Équipe', icon: Users, route: 'player.team', active: ['player.team'] },
+  { name: 'Palmarès', icon: Award, route: 'player.trophies', active: ['player.trophies'] },
   { name: 'Historique', icon: History, route: 'player.history', active: ['player.history'] },
   { name: 'Classement', icon: Trophy, route: 'player.ranking', active: ['player.ranking'] },
   { name: 'Notifications', icon: Bell, route: 'player.notifications', active: ['player.notifications'] },
@@ -89,6 +91,20 @@ function closeLogoutConfirm() {
         </Link>
       </nav>
 
+      <!-- User Profile Summary (Desktop Sidebar) -->
+      <div class="p-4 border-t border-white/20 bg-white/10">
+        <Link :href="route('player.profile')" class="flex items-center gap-3 p-3 rounded-2xl hover:bg-white/30 transition-all group">
+          <div class="h-10 w-10 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-500 text-white flex items-center justify-center text-xs font-bold shadow-lg border border-white/40 overflow-hidden flex-shrink-0 group-hover:scale-110 transition-transform">
+            <img v-if="$page.props.auth.user.profile_photo_url" :src="$page.props.auth.user.profile_photo_url" class="h-full w-full object-cover" />
+            <span v-else>{{ $page.props.auth.user.name?.charAt(0).toUpperCase() }}</span>
+          </div>
+          <div class="min-w-0">
+            <p class="text-xs font-black text-slate-800 truncate">{{ $page.props.auth.user.name }}</p>
+            <p class="text-[9px] font-bold text-slate-400 truncate uppercase tracking-tighter">Voir mon profil</p>
+          </div>
+        </Link>
+      </div>
+
       <div class="p-4 border-t border-white/20 flex-shrink-0">
         <button
           @click="openLogoutConfirm"
@@ -120,8 +136,9 @@ function closeLogoutConfirm() {
             <Bell class="h-5 w-5" />
             <span class="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-red-500 flex items-center justify-center text-[9px] text-white font-extrabold shadow-[1px_1px_3px_rgba(0,0,0,0.15)]">3</span>
           </Link>
-          <Link :href="route('player.profile')" class="h-9 w-9 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-500 text-white flex items-center justify-center text-sm font-bold shadow-[2px_2px_6px_rgba(163,177,198,0.3)] border border-white/20">
-            {{ $page.props.auth.user.name?.charAt(0).toUpperCase() }}
+          <Link :href="route('player.profile')" class="h-9 w-9 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-500 text-white flex items-center justify-center text-sm font-bold shadow-[2px_2px_6px_rgba(163,177,198,0.3)] border border-white/20 overflow-hidden">
+            <img v-if="$page.props.auth.user.profile_photo_url" :src="$page.props.auth.user.profile_photo_url" class="h-full w-full object-cover" />
+            <span v-else>{{ $page.props.auth.user.name?.charAt(0).toUpperCase() }}</span>
           </Link>
         </div>
       </div>

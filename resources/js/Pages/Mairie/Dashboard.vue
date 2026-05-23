@@ -2,7 +2,8 @@
 import { ref } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
 import MairieLayout from '@/Layouts/MairieLayout.vue';
-import { Link2, Clipboard, Check } from 'lucide-vue-next';
+import { Link2, Clipboard, Check, Share2 } from 'lucide-vue-next';
+import ShareModal from '@/Components/ShareModal.vue';
 
 const props = defineProps({
   city: String,
@@ -14,6 +15,13 @@ const props = defineProps({
 });
 
 const copiedId = ref(null);
+const showShareModal = ref(false);
+const selectedInviteUrl = ref('');
+
+function openShareModal(url) {
+  selectedInviteUrl.value = url;
+  showShareModal.value = true;
+}
 
 function copyToClipboard(url, id) {
   navigator.clipboard.writeText(url).then(() => {
@@ -118,8 +126,8 @@ function generateNewLink() {
                 </p>
               </div>
 
-              <div class="flex items-center justify-between sm:justify-end gap-6 border-t border-white/40 sm:border-0 pt-3 sm:pt-0">
-                <div class="text-left sm:text-right">
+              <div class="flex items-center justify-between sm:justify-end gap-3 border-t border-white/40 sm:border-0 pt-3 sm:pt-0">
+                <div class="text-left sm:text-right mr-4">
                   <span class="block text-[9px] font-bold text-slate-500 uppercase tracking-widest">Utilisations</span>
                   <span class="text-lg font-black text-slate-700">{{ invite.uses_count }}</span>
                 </div>
@@ -127,12 +135,18 @@ function generateNewLink() {
                 <button
                   @click="copyToClipboard(invite.url, invite.id)"
                   :class="copiedId === invite.id ? 'bg-emerald-500 text-white border-emerald-500 shadow-sm' : 'bg-white/40 hover:bg-white/60 text-slate-600 border-white/50 shadow-sm'"
-                  class="rounded-xl border px-4 py-2 text-xs font-bold transition duration-200 min-w-[100px] text-center cursor-pointer"
+                  class="rounded-xl border px-3 py-2 text-xs font-bold transition duration-200 text-center cursor-pointer"
+                  title="Copier le lien"
                 >
-                  <span class="flex items-center gap-1.5">
-                    <component :is="copiedId === invite.id ? Check : Clipboard" class="h-3.5 w-3.5" />
-                    {{ copiedId === invite.id ? 'Copié !' : 'Copier' }}
-                  </span>
+                  <component :is="copiedId === invite.id ? Check : Clipboard" class="h-4 w-4" />
+                </button>
+
+                <button
+                  @click="openShareModal(invite.url)"
+                  class="bg-cyan-500 text-slate-950 font-bold text-xs px-4 py-2 rounded-xl hover:bg-cyan-400 transition shadow-md shadow-cyan-500/10 cursor-pointer flex items-center gap-2"
+                >
+                  <Share2 class="h-3.5 w-3.5" />
+                  Partager
                 </button>
               </div>
             </div>
@@ -194,9 +208,17 @@ function generateNewLink() {
 
           <p v-else class="text-slate-500 text-center py-6 font-bold">Aucun environnement pour le moment.</p>
         </div>
-
+  
       </div>
     </div>
+
+    <!-- Modal de partage -->
+    <ShareModal 
+      :show="showShareModal" 
+      :url="selectedInviteUrl" 
+      :title="city" 
+      @close="showShareModal = false" 
+    />
   </MairieLayout>
 </template>
 
