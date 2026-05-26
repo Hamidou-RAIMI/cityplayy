@@ -1,10 +1,9 @@
 <script setup>
-import { ref, watch } from 'vue';
+import { ref } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import { Link } from '@inertiajs/vue3';
 import MairieLayout from '@/Layouts/MairieLayout.vue';
 import MapPicker from '@/Components/MapPicker.vue';
-import debounce from 'lodash/debounce';
 
 const props = defineProps(['location']);
 
@@ -20,16 +19,11 @@ const form = useForm({
   image: null,
 });
 
-// Recherche automatique avec debounce
-const debouncedSearch = debounce((query) => {
-  if (mapPickerRef.value) {
-    mapPickerRef.value.searchByAddress(query);
+function handleManualSearch() {
+  if (mapPickerRef.value && form.name) {
+    mapPickerRef.value.searchByAddress(form.name);
   }
-}, 800);
-
-watch(() => form.name, (newName) => {
-  debouncedSearch(newName);
-});
+}
 
 function updateLocation({ latitude, longitude }) {
   form.latitude = latitude;
@@ -41,7 +35,10 @@ function handleFileChange(event) {
 }
 
 function submit() {
-  form.put(route('mairie.locations.update', props.location.id));
+  form.transform((data) => ({
+    ...data,
+    _method: 'PUT',
+  })).post(route('mairie.locations.update', props.location.id));
 }
 </script>
 
@@ -63,13 +60,25 @@ function submit() {
 
         <div>
           <label class="text-xs font-black uppercase tracking-widest text-slate-500 mb-1 block px-1">Nom du Lieu</label>
-          <input 
-            type="text" 
-            v-model="form.name" 
-            class="w-full bg-white/50 border border-white/50 rounded-xl px-4 py-3 text-sm text-slate-700 shadow-[inset_1px_1px_3px_rgba(0,0,0,0.05)] focus:border-cyan-500 focus:ring-cyan-500 font-bold outline-none transition-all placeholder:text-slate-400" 
-            placeholder="Ex: Place Amazon" 
-            required 
-          />
+          <div class="flex gap-2">
+            <input 
+              type="text" 
+              v-model="form.name" 
+              class="flex-1 bg-white/50 border border-white/50 rounded-xl px-4 py-3 text-sm text-slate-700 shadow-[inset_1px_1px_3px_rgba(0,0,0,0.05)] focus:border-cyan-500 focus:ring-cyan-500 font-bold outline-none transition-all placeholder:text-slate-400" 
+              placeholder="Ex: Place Amazon" 
+              required 
+            />
+            <button 
+              type="button"
+              @click="handleManualSearch"
+              class="rounded-xl bg-white/50 border border-white/50 px-4 py-3 text-xs font-black uppercase tracking-wider text-cyan-600 hover:bg-white/80 shadow-sm active:scale-95 transition-all flex items-center gap-2"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+              Localiser
+            </button>
+          </div>
           <p v-if="form.errors.name" class="text-xs text-red-500 font-bold mt-1">{{ form.errors.name }}</p>
         </div>
 

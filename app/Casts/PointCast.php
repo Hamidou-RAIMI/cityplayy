@@ -33,7 +33,7 @@ class PointCast implements CastsAttributes
     public function set($model, string $key, $value, array $attributes)
     {
         if (is_array($value) && isset($value['latitude'], $value['longitude'])) {
-            return DB::raw("ST_GeomFromText('POINT({$value['longitude']} {$value['latitude']})')");
+            return DB::raw("ST_GeomFromText('POINT({$value['longitude']} {$value['latitude']})', 4326)");
         }
 
         return $value;

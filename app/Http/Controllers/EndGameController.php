@@ -24,7 +24,7 @@ class EndGameController extends Controller
         $locations = Location::with('enigmas')
             ->select([
                 'locations.*',
-                DB::raw("ST_Distance_Sphere(coordinates, ST_GeomFromText(CONCAT('POINT(', ?, ' ', ?, ')'))) as distance"),
+                DB::raw("ST_Distance_Sphere(location, ST_GeomFromText(CONCAT('POINT(', ?, ' ', ?, ')'), 4326)) as distance"),
             ])
             ->whereIn('id', $validated['location_ids'])
             ->orderBy('distance')

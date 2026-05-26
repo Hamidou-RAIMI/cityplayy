@@ -103,6 +103,13 @@ class PlayerController extends Controller
             })
             ->count();
 
+        // Récupérer les 3 derniers trophées gagnés
+        $latestTrophies = $player->trophies()
+            ->with('mairie')
+            ->orderBy('pivot_earned_at', 'desc')
+            ->take(3)
+            ->get();
+
         return Inertia::render('Player/Homeplayer', [
             'userPseudo' => $player->name ?? $player->username ?? 'Aventurier',
             'levelBadge' => max(1, (int)floor($resolvedCount / 3) + 1),
@@ -110,7 +117,8 @@ class PlayerController extends Controller
             'puzzlesSolved' => (int)$resolvedCount,
             'abandonedCount' => (int)$abandonedCount,
             'activeChallenges' => (int)$activeChallengesCount,
-            'totalPoints' => (int)$totalPoints
+            'totalPoints' => (int)$totalPoints,
+            'latestTrophies' => $latestTrophies
         ]);
     }
 
@@ -233,17 +241,8 @@ class PlayerController extends Controller
             ->with('mairie')
             ->get();
 
-        // On récupère aussi les trophées disponibles pour les villes où il a joué
-        $environmentIds = \App\Models\GameSession::where('user_id', $player->id)
-            ->distinct('environment_id')
-            ->pluck('environment_id');
-        
-        $mairieIds = \App\Models\Environment::whereIn('id', $environmentIds)
-            ->pluck('mairie_id');
-
-        $availableTrophies = \App\Models\Trophy::whereIn('mairie_id', $mairieIds)
-            ->orWhereNull('mairie_id')
-            ->with('mairie')
+        // On récupère TOUS les trophées disponibles dans le jeu
+        $availableTrophies = \App\Models\Trophy::with('mairie')
             ->orderBy('min_points', 'asc')
             ->get();
 

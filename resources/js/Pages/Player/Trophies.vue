@@ -1,4 +1,5 @@
 <script setup>
+import { computed } from 'vue';
 import PlayerLayout from '@/Layouts/PlayerLayout.vue';
 import { Head } from '@inertiajs/vue3';
 import { 
@@ -98,12 +99,26 @@ const getTrophyColor = (points) => {
             <div class="relative z-10 flex flex-col items-center text-center space-y-6">
               <div 
                 :class="[
-                  'h-24 w-24 rounded-[2rem] flex items-center justify-center shadow-2xl border-4 border-white transition-transform duration-500 group-hover:rotate-12',
+                  'h-32 w-32 rounded-[2.5rem] flex items-center justify-center shadow-[0_20px_50px_rgba(0,0,0,0.1)] border-4 border-white transition-all duration-500 group-hover:scale-110 group-hover:rotate-6 relative overflow-hidden',
                   isEarned(trophy.id) ? 'bg-gradient-to-br ' + getTrophyColor(trophy.min_points) : 'bg-slate-200'
                 ]"
               >
-                <TrophyIcon v-if="isEarned(trophy.id)" class="h-12 w-12 text-white drop-shadow-lg" />
-                <Lock v-else class="h-10 w-10 text-slate-400" />
+                <!-- Image du trophée -->
+                <template v-if="trophy.image_path">
+                  <img 
+                    :src="'/storage/' + trophy.image_path" 
+                    class="h-full w-full object-cover transition-all duration-700"
+                    :class="{ 'opacity-60 grayscale-[0.5] blur-[1px]': !isEarned(trophy.id) }"
+                  />
+                </template>
+                <TrophyIcon v-else class="h-16 w-16 text-white drop-shadow-lg" />
+
+                <!-- Icône de cadenas si non débloqué -->
+                <div v-if="!isEarned(trophy.id)" class="absolute inset-0 flex items-center justify-center bg-slate-900/10 backdrop-blur-[0.5px]">
+                  <div class="bg-white/90 p-2.5 rounded-full shadow-lg">
+                    <Lock class="h-6 w-6 text-slate-600" />
+                  </div>
+                </div>
               </div>
 
               <div class="space-y-2">

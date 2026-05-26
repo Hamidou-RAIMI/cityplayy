@@ -524,23 +524,19 @@ public function joinGame($token)
                 ->sum('points');
         }
 
-        // Vérification des trophées si on est en mode challenge
+        // Vérification des trophées
         $newTrophies = [];
-        if ($session->mode === 'challenge') {
-            // Récupérer la mairie associée à l'environnement de la session
-            $environment = DB::table('environments')->where('id', $session->environment_id)->first();
-            
-            if ($environment && $environment->mairie_id) {
-                $mairieChallengeScore = DB::table('enigma_user')
-                    ->join('game_sessions', 'enigma_user.session_id', '=', 'game_sessions.id')
-                    ->where('enigma_user.user_id', $user->id)
-                    ->where('game_sessions.mode', 'challenge')
-                    ->where('game_sessions.environment_id', $session->environment_id) // Points gagnés dans cette ville
-                    ->sum('enigma_user.points');
+        $environment = DB::table('environments')->where('id', $session->environment_id)->first();
+        
+        if ($environment && $environment->mairie_id) {
+            $mairieTotalScore = DB::table('enigma_user')
+                ->join('game_sessions', 'enigma_user.session_id', '=', 'game_sessions.id')
+                ->where('enigma_user.user_id', $user->id)
+                ->where('game_sessions.environment_id', $session->environment_id) // Points gagnés dans cette ville
+                ->sum('enigma_user.points');
 
-                $trophyService = new TrophyService();
-                $newTrophies = $trophyService->checkAndAwardTrophies($user, (int)$mairieChallengeScore, $environment->mairie_id);
-            }
+            $trophyService = new \App\Services\TrophyService();
+            $newTrophies = $trophyService->checkAndAwardTrophies($user, (int)$mairieTotalScore, $environment->mairie_id);
         }
 
         return response()->json([

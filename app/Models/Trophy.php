@@ -23,4 +23,9 @@ class Trophy extends Model
                     ->withPivot('earned_at')
                     ->withTimestamps();
     }
+
+    public function mairie()
+    {
+        return $this->belongsTo(User::class, 'mairie_id');
+    }
 }

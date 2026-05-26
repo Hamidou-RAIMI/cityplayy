@@ -60,7 +60,7 @@ class MairieController extends Controller
         $recentLocations = DB::table('locations')
             ->join('environments', 'locations.environment_id', '=', 'environments.id')
             ->where('environments.mairie_id', $mairieId)
-            ->select('locations.*')
+            ->select('locations.id', 'locations.name', 'locations.order', 'locations.description', 'locations.created_at')
             ->orderBy('locations.created_at', 'desc')
             ->limit(3)
             ->get()
@@ -71,7 +71,7 @@ class MairieController extends Controller
                     'name' => mb_convert_encoding($location->name, 'UTF-8', 'UTF-8'),
                     'order' => $location->order,
                     'description' => mb_convert_encoding($location->description, 'UTF-8', 'UTF-8'),
-                    'coordinates' => isset($location->coordinates) ? $location->coordinates : true, // Fallback pour ton affichage de statut
+                    'coordinates' => true, // On sait qu'elles existent si elles sont en base
                 ];
             });
 

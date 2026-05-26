@@ -59,7 +59,7 @@ class LocationController extends Controller
             'description' => $validated['description'],
             'history' => $validated['history'] ?? null,
             'image_path' => $imagePath,
-            'location' => DB::raw("ST_GeomFromText('POINT({$validated['longitude']} {$validated['latitude']})')"),
+            'location' => DB::raw("ST_GeomFromText('POINT({$validated['longitude']} {$validated['latitude']})', 4326)"),
         ]);
 
         return redirect()
@@ -171,7 +171,7 @@ class LocationController extends Controller
         $distance = DB::table('locations')
             ->where('id', $location->id)
             ->selectRaw(
-                "ST_Distance_Sphere(coordinates, ST_GeomFromText(CONCAT('POINT(', ?, ' ', ?, ')'),4326)) as distance",
+                "ST_Distance_Sphere(location, ST_GeomFromText(CONCAT('POINT(', ?, ' ', ?, ')'),4326)) as distance",
                 [$validated['longitude'], $validated['latitude']]
             )
             ->value('distance');

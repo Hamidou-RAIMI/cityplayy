@@ -1,9 +1,10 @@
 <script setup>
 
 import { computed, onMounted, ref } from 'vue';
-import { router } from '@inertiajs/vue3';
+import { router, Link } from '@inertiajs/vue3';
 import PlayerLayout from '@/Layouts/PlayerLayout.vue';
 import axios from 'axios';
+import { Award, Trophy as TrophyIcon, ArrowRight } from 'lucide-vue-next';
 
 const props = defineProps({
   userPseudo: { type: String, default: 'Aventurier' },
@@ -12,7 +13,8 @@ const props = defineProps({
   puzzlesSolved: { type: Number, default: 0 },
   abandonedCount: { type: Number, default: 0 },
   activeChallenges: { type: Number, default: 2 },
-  totalPoints: { type: Number, default: 0 }
+  totalPoints: { type: Number, default: 0 },
+  latestTrophies: { type: Array, default: () => [] }
 });
 
 const userPseudo = ref(props.userPseudo);
@@ -229,6 +231,14 @@ function handleJoinTeam() {
 function handleViewChallenges() {
   router.visit('/game');
 }
+
+const getTrophyColor = (points) => {
+  if (points <= 1000) return 'from-amber-600 to-amber-800'; // Bronze
+  if (points <= 3000) return 'from-slate-300 to-slate-500'; // Silver
+  if (points <= 5000) return 'from-yellow-400 to-yellow-600'; // Gold
+  if (points <= 8000) return 'from-cyan-400 to-blue-500'; // Platinum
+  return 'from-purple-500 to-indigo-700'; // Legend
+};
 </script>
 <template>
   <PlayerLayout>
@@ -248,6 +258,36 @@ function handleViewChallenges() {
         <div class="mt-6 flex flex-wrap items-center gap-3">
           <span class="rounded-xl bg-green-500/10 border border-green-200/20 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.2em] text-green-600 shadow-[inset_1px_1px_3px_rgba(0,0,0,0.05)]">Level {{ levelBadge }}</span>
           <span class="rounded-xl bg-slate-200/50 border border-white/40 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.2em] text-slate-500 shadow-[inset_1px_1px_3px_rgba(0,0,0,0.05)]">Mobile Player</span>
+        </div>
+      </section>
+
+      <!-- Trophies Card (New) -->
+      <section class="lg:col-span-4 bg-white/40 border border-white/50 backdrop-blur-md rounded-[2.5rem] p-6 shadow-[12px_12px_24px_rgba(163,177,198,0.25),-12px_-12px_24px_#ffffff] transition-all duration-300 hover:-translate-y-0.5">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <p class="text-xs uppercase tracking-[0.3em] text-slate-400 font-bold">Dernières récompenses</p>
+            <h2 class="text-xl font-black text-slate-800 mt-1">Mon Palmarès</h2>
+          </div>
+          <Link :href="route('player.trophies')" class="flex items-center gap-1.5 text-xs font-black text-cyan-600 uppercase tracking-wider hover:underline">
+            Voir tout <ArrowRight class="h-3 w-3" />
+          </Link>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div v-for="trophy in latestTrophies" :key="trophy.id" class="flex items-center gap-4 p-4 rounded-3xl bg-white/40 border border-white/50 shadow-sm hover:shadow-md transition-all group">
+            <div :class="['h-14 w-14 rounded-2xl flex items-center justify-center text-white shadow-lg bg-gradient-to-br overflow-hidden shrink-0 transition-transform group-hover:scale-110', getTrophyColor(trophy.min_points)]">
+              <img v-if="trophy.image_path" :src="'/storage/' + trophy.image_path" class="h-full w-full object-cover" />
+              <TrophyIcon v-else class="h-7 w-7" />
+            </div>
+            <div class="min-w-0">
+              <p class="text-xs font-black text-slate-800 truncate">{{ trophy.title }}</p>
+              <p class="text-[10px] font-bold text-slate-400 uppercase truncate">{{ trophy.mairie?.name || 'Système' }}</p>
+            </div>
+          </div>
+          <div v-if="latestTrophies.length === 0" class="sm:col-span-3 py-6 text-center border-2 border-dashed border-slate-200 rounded-3xl">
+            <Award class="h-8 w-8 text-slate-300 mx-auto mb-2" />
+            <p class="text-xs font-bold text-slate-400">Aucun trophée pour le moment. À vous de jouer !</p>
+          </div>
         </div>
       </section>
 

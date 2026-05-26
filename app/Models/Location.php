@@ -39,6 +39,6 @@ protected $fillable = [
 
     public static function point(float $latitude, float $longitude): Expression
     {
-        return DB::raw("ST_GeomFromText('POINT({$longitude} {$latitude})')");
+        return DB::raw("ST_GeomFromText('POINT({$longitude} {$latitude})', 4326)");
     }
 }

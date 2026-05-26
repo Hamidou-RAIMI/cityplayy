@@ -93,7 +93,7 @@ function submit() {
             <p v-if="form.errors.question_text" class="text-xs text-red-500 font-bold mt-1">{{ form.errors.question_text }}</p>
           </div>
 
-          <div>
+          <!-- <div>
             <label class="text-xs font-black uppercase tracking-widest text-slate-500 mb-1 block px-1">Description</label>
             <textarea
               v-model="form.description"
@@ -102,7 +102,7 @@ function submit() {
               placeholder="Description complémentaire (optionnel)"
             ></textarea>
             <p v-if="form.errors.description" class="text-xs text-red-500 font-bold mt-1">{{ form.errors.description }}</p>
-          </div>
+          </div> -->
 
           <div>
             <label class="text-xs font-black uppercase tracking-widest text-slate-500 mb-1 block px-1">Indice principal (optionnel)</label>

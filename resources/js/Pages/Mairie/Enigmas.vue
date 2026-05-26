@@ -61,14 +61,17 @@ function removeHint(enigmaId, index) {
 function saveHints(enigma) {
   const form = hintForms.value[enigma.id];
   const hintsToSave = form.hints.filter(hint => hint.trim() !== '');
-  form.put(route('mairie.enigmas.update', enigma.id), {
+  
+  // On met à jour les données du formulaire avant l'envoi
+  form.transform((data) => ({
+    ...data,
     location_id: enigma.location_id,
     difficulty: enigma.difficulty,
     question_text: enigma.question_text,
     description: enigma.description || '',
-    hint_text: form.hint_text,
     hints: hintsToSave.length > 0 ? hintsToSave : null,
-  }, {
+    _method: 'PUT',
+  })).post(route('mairie.enigmas.update', enigma.id), {
     preserveState: true,
     preserveScroll: true,
   });

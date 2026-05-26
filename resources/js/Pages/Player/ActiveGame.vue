@@ -1171,7 +1171,7 @@ onUnmounted(() => {
             </div>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <!-- <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <button
               @click="handleFailureOption('voir_solution')"
               class="w-full rounded-2xl py-4 text-xs font-black uppercase tracking-wider text-white bg-gradient-to-br from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 transition-all duration-300 active:scale-95 flex items-center justify-center gap-2 shadow-md"
@@ -1184,7 +1184,7 @@ onUnmounted(() => {
             >
               ⏭️ Sauter cette énigme
             </button>
-          </div>
+          </div> -->
 
           <!-- Affichage de la solution -->
           <div v-if="showSolution && revealedSolution" class="rounded-2xl border border-amber-200 bg-amber-500/10 p-5 text-sm leading-relaxed text-amber-800 font-medium animate-in fade-in slide-in-from-bottom-2 duration-200">

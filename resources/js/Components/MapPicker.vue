@@ -112,7 +112,7 @@ watch(() => [props.latitude, props.longitude], ([newLat, newLng]) => {
     </div>
     <div ref="mapContainer" class="h-64 w-full rounded-xl border border-white/50 shadow-inner z-0"></div>
     <p class="text-[10px] text-slate-400 font-bold italic">
-      La carte se met à jour automatiquement selon le nom saisi. Vous pouvez aussi déplacer le marqueur manuellement.
+      Vous pouvez déplacer le marqueur manuellement ou utiliser le bouton de recherche pour positionner le lieu.
     </p>
   </div>
 </template>

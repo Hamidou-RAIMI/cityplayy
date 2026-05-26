@@ -29,11 +29,13 @@ const form = useForm({
 const openCreateModal = () => {
   editingTrophy.value = null;
   form.reset();
+  form.clearErrors();
   isModalOpen.value = true;
 };
 
 const openEditModal = (trophy) => {
   editingTrophy.value = trophy;
+  form.clearErrors();
   form.title = trophy.title;
   form.description = trophy.description;
   form.min_points = trophy.min_points;
@@ -43,14 +45,17 @@ const openEditModal = (trophy) => {
 
 const submit = () => {
   if (editingTrophy.value) {
-    form.post(route('mairie.trophies.update', editingTrophy.value.id), {
+    form.transform((data) => ({
+      ...data,
+      _method: 'PUT',
+    })).post(route('mairie.trophies.update', editingTrophy.value.id), {
       onSuccess: () => closeModal(),
       forceFormData: true,
-      _method: 'put'
     });
   } else {
     form.post(route('mairie.trophies.store'), {
       onSuccess: () => closeModal(),
+      forceFormData: true,
     });
   }
 };
@@ -176,6 +181,7 @@ const getTrophyColor = (points) => {
                 class="w-full px-5 py-4 bg-white border-white rounded-2xl text-sm font-bold text-slate-700 shadow-inner focus:ring-cyan-500 outline-none transition-all"
                 placeholder="Ex: Maître de Cotonou"
               />
+              <p v-if="form.errors.title" class="text-xs text-red-500 font-bold mt-1 px-2">{{ form.errors.title }}</p>
             </div>
 
             <div>
@@ -187,6 +193,7 @@ const getTrophyColor = (points) => {
                 class="w-full px-5 py-4 bg-white border-white rounded-2xl text-sm font-bold text-slate-700 shadow-inner focus:ring-cyan-500 outline-none transition-all"
                 placeholder="Petite phrase d'encouragement..."
               ></textarea>
+              <p v-if="form.errors.description" class="text-xs text-red-500 font-bold mt-1 px-2">{{ form.errors.description }}</p>
             </div>
 
             <div>
@@ -197,6 +204,7 @@ const getTrophyColor = (points) => {
                 required
                 class="w-full px-5 py-4 bg-white border-white rounded-2xl text-sm font-bold text-slate-700 shadow-inner focus:ring-cyan-500 outline-none transition-all"
               />
+              <p v-if="form.errors.min_points" class="text-xs text-red-500 font-bold mt-1 px-2">{{ form.errors.min_points }}</p>
             </div>
 
             <div>
@@ -211,6 +219,7 @@ const getTrophyColor = (points) => {
                   <CheckCircle2 class="h-6 w-6 text-green-500" />
                 </div>
               </div>
+              <p v-if="form.errors.image" class="text-xs text-red-500 font-bold mt-1 px-2">{{ form.errors.image }}</p>
             </div>
 
             <button 
@@ -218,7 +227,12 @@ const getTrophyColor = (points) => {
               :disabled="form.processing"
               class="w-full py-4 bg-gradient-to-r from-cyan-500 to-blue-600 text-white rounded-3xl font-black text-sm uppercase tracking-widest shadow-lg shadow-cyan-500/20 hover:scale-[1.02] active:scale-95 transition-all disabled:opacity-50"
             >
-              {{ editingTrophy ? 'Mettre à jour' : 'Créer le trophée' }}
+              <template v-if="form.processing">
+                {{ editingTrophy ? 'Mise à jour...' : 'Création...' }}
+              </template>
+              <template v-else>
+                {{ editingTrophy ? 'Mettre à jour' : 'Créer le trophée' }}
+              </template>
             </button>
           </form>
         </div>

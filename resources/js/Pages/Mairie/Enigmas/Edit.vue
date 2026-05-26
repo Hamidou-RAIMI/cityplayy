@@ -27,10 +27,11 @@ function removeHint(index) {
 
 function submit() {
   const hintsToSave = form.hints.filter(hint => hint.trim() !== '');
-  form.put(route('mairie.enigmas.update', props.enigma.id), {
-    ...form,
+  form.transform((data) => ({
+    ...data,
     hints: hintsToSave.length > 0 ? hintsToSave : null,
-  });
+    _method: 'PUT',
+  })).post(route('mairie.enigmas.update', props.enigma.id));
 }
 </script>
 
