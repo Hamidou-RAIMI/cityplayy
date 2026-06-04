@@ -1,0 +1,40 @@
+<script setup>
+import PlayerLayout from '@/Layouts/PlayerLayout.vue';
+</script>
+
+<template>
+  <PlayerLayout>
+    <div class="space-y-6 text-slate-700">
+      <header>
+        <span class="text-[10px] font-black uppercase tracking-[0.3em] text-slate-400">Alertes</span>
+        <h1 class="mt-2 text-3xl font-black tracking-tight text-slate-800">🔔 Notifications</h1>
+      </header>
+
+      <div class="grid gap-6 md:grid-cols-3">
+        <section class="rounded-[2.5rem] border border-white/50 bg-white/35 p-6 shadow-[12px_12px_24px_rgba(163,177,198,0.25),-12px_-12px_24px_#ffffff]">
+          <h2 class="text-base font-black text-slate-800 uppercase tracking-wider mb-2">Défis débloqués</h2>
+          <div class="rounded-2xl border border-white/50 bg-white/20 p-4 shadow-sm text-center">
+            <span class="text-3xl block mb-2">🎮</span>
+            <p class="text-slate-400 text-xs font-bold">Aucun défi débloqué pour l'instant.</p>
+          </div>
+        </section>
+
+        <section class="rounded-[2.5rem] border border-white/50 bg-white/35 p-6 shadow-[12px_12px_24px_rgba(163,177,198,0.25),-12px_-12px_24px_#ffffff]">
+          <h2 class="text-base font-black text-slate-800 uppercase tracking-wider mb-2">Messages système</h2>
+          <div class="rounded-2xl border border-white/50 bg-white/20 p-4 shadow-sm text-center">
+            <span class="text-3xl block mb-2">🤖</span>
+            <p class="text-slate-400 text-xs font-bold">Pas de nouveau message système.</p>
+          </div>
+        </section>
+
+        <section class="rounded-[2.5rem] border border-white/50 bg-white/35 p-6 shadow-[12px_12px_24px_rgba(163,177,198,0.25),-12px_-12px_24px_#ffffff]">
+          <h2 class="text-base font-black text-slate-800 uppercase tracking-wider mb-2">Événements proches</h2>
+          <div class="rounded-2xl border border-white/50 bg-white/20 p-4 shadow-sm text-center">
+            <span class="text-3xl block mb-2">📍</span>
+            <p class="text-slate-400 text-xs font-bold">Pas d'événement proche signalé.</p>
+          </div>
+        </section>
+      </div>
+    </div>
+  </PlayerLayout>
+</template>

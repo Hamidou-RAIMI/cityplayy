@@ -11,11 +11,19 @@ use Illuminate\Support\Facades\DB;
 class Location extends Model
 {
     use HasFactory;
-
+protected $fillable = [
+    'name',
+    'order',
+    'description',
+    'history',
+    'image_path',
+    'environment_id',
+    'location'
+];
     protected function casts(): array
     {
         return [
-            'coordinates' => PointCast::class,
+            'location' => PointCast::class,
         ];
     }
 

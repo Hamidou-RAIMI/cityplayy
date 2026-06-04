@@ -19,6 +19,8 @@ return new class extends Migration
             $table->string('name');
             $table->integer('order');
             $table->string('description', 500);
+            $table->text('history')->nullable();
+            $table->string('image_path')->nullable();
             $table->timestamps();
         });
 
