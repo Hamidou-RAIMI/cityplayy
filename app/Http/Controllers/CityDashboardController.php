@@ -23,7 +23,7 @@ class CityDashboardController extends Controller
 
         // Compter les lieux et les énigmes rattachées
         $locationsCount = Location::where('environment_id', $environment->id)->count();
-        
+
         $enigmasCount = DB::table('enigmas')
             ->join('locations', 'enigmas.location_id', '=', 'locations.id')
             ->where('locations.environment_id', $environment->id)
@@ -36,7 +36,7 @@ class CityDashboardController extends Controller
             ->get();
             
 
-        
+
         $recentLocations = $recentLocationsRaw->map(function ($location) {
 
             return [
@@ -53,7 +53,7 @@ class CityDashboardController extends Controller
             'stats' => [
                 'locations' => $locationsCount,
                 'enigmas' => $enigmasCount,
-                'players' => 142, 
+                'players' => 142,
             ],
             'recentLocations' => $recentLocations
         ]);
@@ -64,7 +64,7 @@ class CityDashboardController extends Controller
      */
     public function showPasswordChangeForm()
     {
-        return Inertia::render('Mairie/Auth/PasswordChange'); 
+        return Inertia::render('Mairie/Auth/PasswordChange');
     }
 
     /**

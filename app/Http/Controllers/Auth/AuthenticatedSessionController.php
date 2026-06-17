@@ -33,16 +33,16 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerate();
 
-        $user = Auth::user();
-        if ($user->role === 'super_admin') {
-            return redirect()->route('admin.dashboard');
-        }
+        $user = $request->user();
 
-        if ($user->role === 'mairie') {
-            return redirect()->route('mairie.dashboard');
-        }
+        $redirectRoute = match($user->role) {
+            'super_admin' => 'admin.dashboard',
+            'mairie' => 'mairie.dashboard',
+            'joueur' => 'player.home',
+            default => 'player.home',
+        };
 
-        return redirect()->route('player.dashboard');
+        return redirect()->intended(route($redirectRoute, absolute: false));
     }
 
     /**

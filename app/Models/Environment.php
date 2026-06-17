@@ -9,6 +9,13 @@ class Environment extends Model
 {
     use HasFactory;
 
+    protected $fillable = [
+        'name',
+        'data_retention_days',
+        'conclusion_message',
+        'mairie_id',
+    ];
+
     public function mairie()
     {
         return $this->belongsTo(User::class, 'mairie_id');

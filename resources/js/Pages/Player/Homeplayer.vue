@@ -1,12 +1,35 @@
 <script setup>
+
 import { computed, onMounted, ref } from 'vue';
 import { router } from '@inertiajs/vue3';
+import PlayerLayout from '@/Layouts/PlayerLayout.vue';
+import axios from 'axios';
 
-const userPseudo = ref('Aventurier');
-const levelBadge = ref(7);
-const citiesExplored = ref(4);
-const puzzlesSolved = ref(28);
-const activeChallenges = ref(2);
+const props = defineProps({
+  userPseudo: { type: String, default: 'Aventurier' },
+  levelBadge: { type: Number, default: 7 },
+  citiesExplored: { type: Number, default: 0 },
+  puzzlesSolved: { type: Number, default: 0 },
+  abandonedCount: { type: Number, default: 0 },
+  activeChallenges: { type: Number, default: 2 }
+});
+
+const userPseudo = ref(props.userPseudo);
+const levelBadge = ref(props.levelBadge);
+const citiesExplored = ref(props.citiesExplored);
+const puzzlesSolved = ref(props.puzzlesSolved);
+const abandonedCount = ref(props.abandonedCount);
+const activeChallenges = ref(props.activeChallenges);
+
+// Système de notification Toast
+const notifications = ref([]);
+function showNotification(message, type = 'info') {
+  const id = Date.now() + Math.random().toString(36).substr(2, 9);
+  notifications.value.push({ id, message, type });
+  setTimeout(() => {
+    notifications.value = notifications.value.filter(n => n.id !== id);
+  }, 4500);
+}
 const inviteCode = ref('');
 const selectedMode = ref('solo');
 const selectedLocomotion = ref('pieds');
@@ -15,6 +38,9 @@ const isModalOpen = ref(false);
 const cities = ref([]);
 const selectedCity = ref(null);
 const selectedDifficulty = ref('1');
+
+const isCheckingLocation = ref(false);
+const showProximityConfirmModal = ref(false);
 
 const difficulties = ref([
   { value: 'enfant', label: 'Enfant' },
@@ -41,9 +67,10 @@ onMounted(async () => {
     }
 
     const data = await response.json();
-    cities.value = data;
-    if (!selectedCity.value && data.length > 0) {
-      selectedCity.value = data[0].id;
+    const list = data.environments || data;
+    cities.value = list;
+    if (!selectedCity.value && list.length > 0) {
+      selectedCity.value = list[0].id;
     }
   } catch (error) {
     console.error('Impossible de charger les villes :', error);
@@ -51,198 +78,331 @@ onMounted(async () => {
 });
 
 function handleLogout() {
-  console.log('Déconnexion demandée');
+  router.post(route('logout'));
 }
 
 function handleStartGame() {
   isModalOpen.value = true;
 }
 
-function confirmAndStart() {
+function getDistanceInMeters(lat1, lon1, lat2, lon2) {
+  const R = 6371000; // Rayon de la terre en mètres
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+    Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return R * c;
+}
+
+function confirmAndStart(bypassProximity = false) {
   if (!selectedCity.value) return;
 
-  router.post('/api/game/start', {
-    mode: selectedMode.value,
-    locomotion: selectedLocomotion.value,
-    time: selectedTime.value,
-    city_id: selectedCity.value,
-    difficulty: selectedDifficulty.value,
-  }, {
-    onSuccess: () => {
+  const city = cities.value.find(c => c.id === selectedCity.value);
+  if (!city) return;
+
+  // Si la ville n'a pas de coordonnées configurées ou si le joueur bypass, on commence directement
+  if (!city.center_coords || bypassProximity) {
+    proceedToStartGame();
+    return;
+  }
+
+  if (!navigator.geolocation) {
+    proceedToStartGame();
+    return;
+  }
+
+  isCheckingLocation.value = true;
+  navigator.geolocation.getCurrentPosition(
+    (position) => {
+      isCheckingLocation.value = false;
+      const lat = position.coords.latitude;
+      const lon = position.coords.longitude;
+      const distance = getDistanceInMeters(lat, lon, city.center_coords.latitude, city.center_coords.longitude);
+
+      if (distance > 15000) { // 15 km de seuil
+        // Hors de la ville choisie ! On affiche le popup de confirmation/avertissement
+        showProximityConfirmModal.value = true;
+      } else {
+        proceedToStartGame();
+      }
+    },
+    (error) => {
+      console.error('Erreur GPS :', error);
+      isCheckingLocation.value = false;
+      // Par sécurité, on propose le popup en cas d'erreur de récupération GPS
+      showProximityConfirmModal.value = true;
+    },
+    { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
+  );
+}
+
+async function proceedToStartGame() {
+  try {
+    const response = await axios.post('/api/game/start', {
+      mode: selectedMode.value,
+      locomotion: selectedLocomotion.value,
+      time_in_minutes: selectedTime.value,
+      city_id: selectedCity.value,
+      difficulty: selectedDifficulty.value,
+    });
+
+    if (response.data.success) {
       isModalOpen.value = false;
-    },
-    onError: (errors) => {
-      console.error('Erreur lors du lancement :', errors);
-    },
-  });
+      showProximityConfirmModal.value = false;
+      router.visit('/game');
+    } else {
+      showNotification(response.data.message || 'Erreur lors du démarrage', 'error');
+    }
+  } catch (error) {
+    console.error('Erreur lors du démarrage :', error);
+    showNotification(error.response?.data?.message || 'Erreur lors du démarrage de l\'aventure.', 'error');
+  }
 }
 
 function handleJoinTeam() {
-  console.log('Rejoindre une équipe avec', inviteCode.value);
+  if (!inviteCode.value) return;
+  router.post('/api/team/join', {
+    token: inviteCode.value
+  }, {
+    onSuccess: () => {
+      router.visit('/game');
+    }
+  });
 }
 
 function handleViewChallenges() {
-  console.log('Voir les défis en cours');
+  router.visit('/game');
 }
 </script>
 <template>
-  <div class="min-h-screen bg-slate-950 text-white px-4 py-6 relative">
-    <div class="max-w-6xl mx-auto grid gap-4 grid-cols-1 md:grid-cols-4">
-      <section class="md:col-span-2 bg-slate-900/80 border border-neutral-800 backdrop-blur-md rounded-3xl p-6 shadow-[0_20px_60px_rgba(0,0,0,0.35)] transition-all duration-200 hover:-translate-y-0.5 active:scale-95">
+  <PlayerLayout>
+    <div class="max-w-6xl mx-auto grid gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 text-slate-700">
+      <!-- Welcome Card -->
+      <section class="lg:col-span-2 bg-white/40 border border-white/50 backdrop-blur-md rounded-[2.5rem] p-6 shadow-[12px_12px_24px_rgba(163,177,198,0.25),-12px_-12px_24px_#ffffff] transition-all duration-300 hover:-translate-y-0.5">
         <div class="flex items-start justify-between gap-4">
           <div>
-            <p class="text-sm uppercase tracking-[0.3em] text-neutral-400">Bienvenue</p>
-            <h1 class="mt-3 text-3xl font-semibold leading-tight">{{ userPseudo }}</h1>
+            <p class="text-xs uppercase tracking-[0.3em] text-slate-400 font-bold">Bienvenue</p>
+            <h1 class="mt-3 text-3xl font-black leading-tight bg-gradient-to-r from-slate-800 to-slate-600 bg-clip-text text-transparent">{{ userPseudo }}</h1>
           </div>
-          <button @click="handleLogout" class="inline-flex items-center gap-2 rounded-2xl border border-neutral-800 bg-slate-900/70 px-4 py-2 text-sm text-neutral-200 transition hover:bg-slate-800 active:scale-95">
+          <button @click="handleLogout" class="inline-flex items-center gap-2 rounded-2xl border border-white/50 bg-white/40 px-4 py-2 text-xs font-bold text-slate-600 shadow-[2px_2px_5px_rgba(163,177,198,0.15),-2px_-2px_5px_#ffffff] hover:shadow-inner active:scale-95 transition-all">
             Déconnexion
           </button>
         </div>
 
         <div class="mt-6 flex flex-wrap items-center gap-3">
-          <span class="rounded-2xl bg-neutral-800/90 px-4 py-2 text-xs uppercase tracking-[0.2em] text-green-300">Level {{ levelBadge }}</span>
-          <span class="rounded-2xl bg-neutral-800/90 px-4 py-2 text-xs uppercase tracking-[0.2em] text-neutral-300">Mobile Player</span>
+          <span class="rounded-xl bg-green-500/10 border border-green-200/20 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.2em] text-green-600 shadow-[inset_1px_1px_3px_rgba(0,0,0,0.05)]">Level {{ levelBadge }}</span>
+          <span class="rounded-xl bg-slate-200/50 border border-white/40 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.2em] text-slate-500 shadow-[inset_1px_1px_3px_rgba(0,0,0,0.05)]">Mobile Player</span>
         </div>
       </section>
 
-      <section class="bg-slate-900/80 border border-neutral-800 backdrop-blur-md rounded-3xl p-5 transition-all duration-200 hover:-translate-y-0.5 active:scale-95">
-        <p class="text-sm text-neutral-400">Villes explorées</p>
-        <p class="mt-4 text-4xl font-semibold">{{ citiesExplored }}</p>
+      <!-- Stats Cards -->
+      <section class="bg-white/40 border border-white/50 backdrop-blur-md rounded-[2rem] p-5 shadow-[12px_12px_24px_rgba(163,177,198,0.25),-12px_-12px_24px_#ffffff] transition-all duration-300 hover:-translate-y-0.5">
+        <p class="text-xs uppercase tracking-wider text-slate-400 font-bold">Villes explorées</p>
+        <p class="mt-4 text-4xl font-extrabold text-slate-700">{{ citiesExplored }}</p>
       </section>
 
-      <section class="bg-slate-900/80 border border-neutral-800 backdrop-blur-md rounded-3xl p-5 transition-all duration-200 hover:-translate-y-0.5 active:scale-95">
-        <p class="text-sm text-neutral-400">Énigmes résolues</p>
-        <p class="mt-4 text-4xl font-semibold">{{ puzzlesSolved }}</p>
+      <section class="bg-white/40 border border-white/50 backdrop-blur-md rounded-[2rem] p-5 shadow-[12px_12px_24px_rgba(163,177,198,0.25),-12px_-12px_24px_#ffffff] transition-all duration-300 hover:-translate-y-0.5">
+        <p class="text-xs uppercase tracking-wider text-slate-400 font-bold">Énigmes résolues</p>
+        <p class="mt-4 text-4xl font-extrabold text-cyan-600">{{ puzzlesSolved }}</p>
       </section>
 
-      <section class="md:col-span-2 bg-gradient-to-br from-slate-900/90 via-slate-800/90 to-slate-700/90 border border-neutral-800 backdrop-blur-md rounded-[2.5rem] p-6 shadow-[0_24px_80px_rgba(0,0,0,0.45)] transition-all duration-200 hover:-translate-y-0.5 active:scale-95">
+      <section class="bg-white/40 border border-white/50 backdrop-blur-md rounded-[2rem] p-5 shadow-[12px_12px_24px_rgba(163,177,198,0.25),-12px_-12px_24px_#ffffff] transition-all duration-300 hover:-translate-y-0.5">
+        <p class="text-xs uppercase tracking-wider text-slate-400 font-bold">Énigmes abandonnées</p>
+        <p class="mt-4 text-4xl font-extrabold text-red-500">{{ abandonedCount }}</p>
+      </section>
+
+      <!-- Launch Game Card -->
+      <section class="md:col-span-2 bg-gradient-to-br from-white/60 to-white/30 border border-white/60 backdrop-blur-md rounded-[2.5rem] p-6 shadow-[16px_16px_32px_rgba(163,177,198,0.25),-16px_-16px_32px_#ffffff] transition-all duration-300 hover:-translate-y-0.5">
         <div class="flex items-center justify-between gap-4">
           <div>
-            <p class="text-sm uppercase tracking-[0.28em] text-neutral-400">Prêt pour l’aventure ?</p>
-            <h2 class="mt-3 text-3xl font-semibold leading-tight">Lancer une Partie</h2>
+            <p class="text-xs uppercase tracking-[0.28em] text-slate-400 font-bold">Prêt pour l’aventure ?</p>
+            <h2 class="mt-3 text-3xl font-black leading-tight text-slate-800">Lancer une Partie</h2>
           </div>
-          <span class="rounded-3xl bg-slate-950/70 px-4 py-2 text-xs uppercase tracking-[0.25em] text-cyan-300">Dark mode</span>
+          <span class="rounded-xl bg-slate-200/50 border border-white/40 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.25em] text-cyan-600 shadow-[inset_1px_1px_3px_rgba(0,0,0,0.05)]">Mode Jeu</span>
         </div>
 
-        <div class="mt-8 grid gap-3 md:grid-cols-3">
-          <label class="rounded-2xl bg-slate-900/80 p-4 border border-neutral-800">
-            <span class="block text-xs text-neutral-400">Mode</span>
-            <select v-model="selectedMode" class="mt-3 w-full rounded-2xl bg-slate-950/70 border border-neutral-800 px-3 py-3 text-white outline-none focus:border-cyan-400">
+        <div class="mt-8 grid gap-4 md:grid-cols-3">
+          <label class="rounded-2xl bg-white/20 p-4 border border-white/40 shadow-[inset_1px_1px_4px_rgba(163,177,198,0.1),-1px_-1px_4px_#ffffff]">
+            <span class="block text-[10px] uppercase font-bold text-slate-400">Mode</span>
+            <select v-model="selectedMode" class="mt-3 w-full rounded-xl bg-white/50 border border-white/50 px-3 py-2 text-sm text-slate-700 outline-none focus:border-cyan-400 shadow-sm">
               <option value="solo">Solo</option>
               <option value="equipe">Équipe</option>
               <option value="challenge">Challenge</option>
             </select>
           </label>
 
-          <label class="rounded-2xl bg-slate-900/80 p-4 border border-neutral-800">
-            <span class="block text-xs text-neutral-400">Locomotion</span>
-            <select v-model="selectedLocomotion" class="mt-3 w-full rounded-2xl bg-slate-950/70 border border-neutral-800 px-3 py-3 text-white outline-none focus:border-cyan-400">
+          <label class="rounded-2xl bg-white/20 p-4 border border-white/40 shadow-[inset_1px_1px_4px_rgba(163,177,198,0.1),-1px_-1px_4px_#ffffff]">
+            <span class="block text-[10px] uppercase font-bold text-slate-400">Locomotion</span>
+            <select v-model="selectedLocomotion" class="mt-3 w-full rounded-xl bg-white/50 border border-white/50 px-3 py-2 text-sm text-slate-700 outline-none focus:border-cyan-400 shadow-sm">
               <option value="pieds">Pieds</option>
               <option value="velo">Vélo</option>
               <option value="voiture">Voiture</option>
             </select>
           </label>
 
-          <label class="rounded-2xl bg-slate-900/80 p-4 border border-neutral-800">
-            <span class="block text-xs text-neutral-400">Temps (min)</span>
-            <input type="number" v-model.number="selectedTime" min="5" class="mt-3 w-full rounded-2xl bg-slate-950/70 border border-neutral-800 px-3 py-3 text-white outline-none focus:border-cyan-400" />
+          <label class="rounded-2xl bg-white/20 p-4 border border-white/40 shadow-[inset_1px_1px_4px_rgba(163,177,198,0.1),-1px_-1px_4px_#ffffff]">
+            <span class="block text-[10px] uppercase font-bold text-slate-400">Temps (min)</span>
+            <input type="number" v-model.number="selectedTime" min="5" class="mt-3 w-full rounded-xl bg-white/50 border border-white/50 px-3 py-2 text-sm text-slate-700 outline-none focus:border-cyan-400 shadow-sm" />
           </label>
         </div>
 
-        <button @click="handleStartGame" class="mt-6 inline-flex w-full items-center justify-center rounded-3xl bg-cyan-500/15 px-6 py-4 text-lg font-semibold text-cyan-300 border border-cyan-500/20 transition hover:bg-cyan-500/20 active:scale-95">
+        <button @click="handleStartGame" class="mt-6 inline-flex w-full items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-400 to-blue-500 px-6 py-4 text-base font-extrabold text-white shadow-[2px_2px_8px_rgba(163,177,198,0.35)] hover:from-cyan-300 hover:to-blue-400 active:scale-95 transition-all duration-300">
           Choisir ma ville et démarrer
         </button>
       </section>
 
-      <section class="bg-slate-900/80 border border-neutral-800 backdrop-blur-md rounded-3xl p-5 transition-all duration-200 hover:-translate-y-0.5 active:scale-95">
+      <!-- Join Team Card -->
+      <section class="bg-white/40 border border-white/50 backdrop-blur-md rounded-[2rem] p-5 shadow-[12px_12px_24px_rgba(163,177,198,0.25),-12px_-12px_24px_#ffffff] transition-all duration-300 hover:-translate-y-0.5">
         <div class="flex items-center justify-between gap-3">
           <div>
-            <p class="text-sm text-neutral-400">Rejoindre une équipe</p>
-            <p class="mt-2 text-2xl font-semibold">Code invité</p>
+            <p class="text-xs uppercase tracking-wider text-slate-400 font-bold">Rejoindre une équipe</p>
+            <p class="mt-2 text-2xl font-black text-slate-700">Code invité</p>
           </div>
         </div>
-        <div class="mt-5 flex gap-3">
-          <input v-model="inviteCode" placeholder="ABCD12" class="w-full rounded-2xl bg-slate-950/70 border border-neutral-800 px-4 py-3 text-white outline-none focus:border-cyan-400" />
-          <button @click="handleJoinTeam" class="rounded-2xl bg-slate-800/90 px-4 py-3 text-sm font-semibold text-cyan-300 transition hover:bg-slate-700/90 active:scale-95">
+        <div class="mt-5 flex flex-col gap-3">
+          <input v-model="inviteCode" placeholder="ABCD12" class="w-full rounded-xl bg-white/50 border border-white/50 px-4 py-3 text-sm text-slate-700 outline-none focus:border-cyan-400 shadow-[inset_2px_2px_5px_rgba(163,177,198,0.15)]" />
+          <button @click="handleJoinTeam" class="rounded-xl bg-white/60 border border-white/60 px-4 py-3 text-xs font-bold uppercase tracking-wider text-cyan-600 shadow-[2px_2px_5px_rgba(163,177,198,0.15),-2px_-2px_5px_#ffffff] hover:shadow-inner active:scale-95 transition-all">
             Rejoindre
           </button>
         </div>
       </section>
 
-      <section class="bg-slate-900/80 border border-neutral-800 backdrop-blur-md rounded-3xl p-5 transition-all duration-200 hover:-translate-y-0.5 active:scale-95">
-        <p class="text-sm text-neutral-400">Défis en cours</p>
+      <!-- Active Challenges Card -->
+      <section class="bg-white/40 border border-white/50 backdrop-blur-md rounded-[2rem] p-5 shadow-[12px_12px_24px_rgba(163,177,198,0.25),-12px_-12px_24px_#ffffff] transition-all duration-300 hover:-translate-y-0.5">
+        <p class="text-xs uppercase tracking-wider text-slate-400 font-bold">Défis en cours</p>
         <div class="mt-5 space-y-3">
-          <div class="rounded-3xl bg-slate-950/70 p-4 border border-neutral-800">
-            <p class="text-sm text-neutral-400">Challenges actifs</p>
-            <p class="mt-2 text-2xl font-semibold">{{ activeChallenges }}</p>
+          <div class="rounded-xl bg-white/30 p-3 border border-white/40 shadow-[inset_1px_1px_4px_rgba(163,177,198,0.1)]">
+            <p class="text-[10px] uppercase font-bold text-slate-400">Challenges actifs</p>
+            <p class="mt-2 text-2xl font-black text-slate-700">{{ activeChallenges }}</p>
           </div>
-          <button @click="handleViewChallenges" class="w-full rounded-2xl bg-slate-800/90 px-4 py-3 text-sm font-semibold text-cyan-300 transition hover:bg-slate-700/90 active:scale-95">
+          <button @click="handleViewChallenges" class="w-full rounded-xl bg-white/60 border border-white/60 px-4 py-3 text-xs font-bold uppercase tracking-wider text-cyan-600 shadow-[2px_2px_5px_rgba(163,177,198,0.15),-2px_-2px_5px_#ffffff] hover:shadow-inner active:scale-95 transition-all">
             Voir les défis
           </button>
         </div>
       </section>
     </div>
 
-    <div v-if="isModalOpen" class="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm px-4 py-6" @click.self="isModalOpen = false">
-      <div class="w-full max-w-3xl rounded-t-[2.5rem] bg-slate-900 border-t border-neutral-800 p-6 shadow-[0_-24px_80px_rgba(0,0,0,0.35)] max-h-[85vh] overflow-y-auto transition-all duration-300 ease-out">
-        <div class="mx-auto mb-6 h-1.5 w-12 rounded-full bg-neutral-700"></div>
+    <!-- Start Adventure Modal -->
+    <div v-if="isModalOpen" class="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/30 backdrop-blur-sm px-4 py-6" @click.self="isModalOpen = false">
+      <div class="w-full max-w-3xl rounded-[2.5rem] bg-[#e8ecf1]/90 backdrop-blur-md border border-white/50 p-6 shadow-[0_-24px_80px_rgba(163,177,198,0.25)] max-h-[85vh] overflow-y-auto transition-all duration-300 ease-out text-slate-700">
+        <div class="mx-auto mb-6 h-1.5 w-12 rounded-full bg-slate-300"></div>
 
         <div class="space-y-6">
           <div>
-            <p class="text-sm uppercase tracking-[0.3em] text-neutral-400">Choix de la ville</p>
+            <p class="text-xs uppercase tracking-[0.3em] text-slate-400 font-bold">Choix de la ville</p>
             <div class="mt-4 space-y-3">
               <button
                 v-for="city in cities"
                 :key="city.id"
                 type="button"
                 @click="selectedCity = city.id"
-                :class="selectedCity === city.id ? 'border-cyan-400 bg-slate-800 text-white' : 'border-neutral-800 bg-slate-950/60 text-neutral-300'"
-                class="w-full rounded-3xl border px-4 py-4 text-left transition hover:border-cyan-400 active:scale-95"
+                :class="selectedCity === city.id ? 'border-cyan-400 bg-white shadow-[inset_2px_2px_5px_rgba(163,177,198,0.15)] text-cyan-600 font-bold' : 'border-white/50 bg-white/30 text-slate-600'"
+                class="w-full rounded-2xl border px-4 py-4 text-left transition hover:border-cyan-400 active:scale-95 font-medium shadow-sm flex items-center justify-between"
               >
-                <div class="text-base font-semibold">{{ city.name }}</div>
+                <span>{{ city.name }}</span>
+                <span v-if="selectedCity === city.id" class="text-cyan-500">📍</span>
               </button>
-              <div v-if="cities.length === 0" class="rounded-3xl border border-neutral-800 bg-slate-950/70 px-4 py-4 text-sm text-neutral-400">
+              <div v-if="cities.length === 0" class="rounded-2xl border border-white/50 bg-white/20 px-4 py-4 text-xs text-slate-400 text-center font-bold">
                 Chargement des villes...
               </div>
             </div>
           </div>
 
           <div>
-            <p class="text-sm uppercase tracking-[0.3em] text-neutral-400">Difficulté</p>
+            <p class="text-xs uppercase tracking-[0.3em] text-slate-400 font-bold">Difficulté</p>
             <div class="mt-4 flex flex-wrap gap-2">
               <button
                 v-for="level in difficulties"
                 :key="level.value"
                 type="button"
                 @click="selectedDifficulty = level.value"
-                :class="selectedDifficulty === level.value ? 'bg-cyan-500 text-slate-950' : 'bg-slate-950/70 text-neutral-300'"
-                class="rounded-3xl border border-neutral-800 px-4 py-3 text-sm font-medium transition hover:bg-cyan-500/10 active:scale-95"
+                :class="selectedDifficulty === level.value ? 'bg-gradient-to-br from-cyan-400 to-blue-500 text-white font-bold' : 'bg-white/40 text-slate-600 border border-white/50'"
+                class="rounded-xl px-4 py-3 text-xs font-semibold uppercase tracking-wider transition hover:bg-cyan-500/10 active:scale-95 shadow-sm"
               >
                 {{ level.label }}
               </button>
             </div>
           </div>
 
-          <div class="rounded-3xl bg-slate-950/70 border border-neutral-800 p-4 text-sm text-neutral-300">
-            <p>Mode : <span class="text-white">{{ selectedMode }}</span></p>
-            <p>Locomotion : <span class="text-white">{{ selectedLocomotion }}</span></p>
-            <p>Temps : <span class="text-white">{{ selectedTime }} min</span></p>
-            <p>Ville : <span class="text-white">{{ selectedCityName }}</span></p>
-            <p>Difficulté : <span class="text-white">{{ difficultyLabel }}</span></p>
+          <div class="rounded-2xl bg-white/30 border border-white/40 p-4 text-xs font-bold text-slate-500 space-y-1 shadow-[inset_1px_1px_4px_rgba(0,0,0,0.02)] capitalize">
+            <p>Mode : <span class="text-slate-800 font-extrabold">{{ selectedMode }}</span></p>
+            <p>Locomotion : <span class="text-slate-800 font-extrabold">{{ selectedLocomotion }}</span></p>
+            <p>Temps : <span class="text-slate-800 font-extrabold">{{ selectedTime }} min</span></p>
+            <p>Ville : <span class="text-slate-800 font-extrabold">{{ selectedCityName }}</span></p>
+            <p>Difficulté : <span class="text-slate-800 font-extrabold">{{ difficultyLabel }}</span></p>
           </div>
 
           <div class="grid gap-3">
-            <button @click="confirmAndStart" class="w-full rounded-3xl bg-cyan-500 px-5 py-4 text-lg font-bold text-slate-950 transition hover:bg-cyan-400 active:scale-95">
-              Confirmer et lancer l'aventure
+            <button
+              @click="confirmAndStart(false)"
+              :disabled="isCheckingLocation"
+              class="w-full rounded-2xl bg-gradient-to-br from-cyan-400 to-blue-500 px-5 py-4 text-base font-extrabold text-white transition hover:from-cyan-300 hover:to-blue-400 active:scale-95 flex items-center justify-center gap-2 disabled:opacity-50 shadow-md"
+            >
+              <span v-if="isCheckingLocation" class="animate-spin text-lg">⏳</span>
+              <span>{{ isCheckingLocation ? 'Localisation GPS...' : "Confirmer et lancer l'aventure" }}</span>
             </button>
-            <button @click="isModalOpen = false" class="w-full rounded-3xl bg-slate-950/60 px-5 py-4 text-sm font-semibold text-neutral-300 transition hover:bg-slate-900 active:scale-95">
+            <button @click="isModalOpen = false" class="w-full rounded-2xl bg-white/40 border border-white/50 px-5 py-4 text-xs font-black uppercase tracking-wider text-slate-600 transition hover:bg-white/60 active:scale-95">
               Annuler
             </button>
           </div>
         </div>
       </div>
     </div>
-  </div>
+
+    <!-- Proximity Confirm Modal -->
+    <div v-if="showProximityConfirmModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/30 backdrop-blur-md">
+      <div class="w-full max-w-md rounded-[2.5rem] border border-white/50 bg-[#e8ecf1]/90 backdrop-blur-md p-6 shadow-[0_25px_70px_rgba(163,177,198,0.35)] space-y-6 text-slate-700">
+        <div class="text-center space-y-2">
+          <span class="rounded-xl bg-cyan-500/10 border border-cyan-200/20 px-4 py-1.5 text-xs font-black tracking-wider text-cyan-600 uppercase">
+            📍 Sélectionner votre ville
+          </span>
+          <h3 class="text-xl font-black tracking-tight text-slate-800 mt-2">Ville non détectée</h3>
+          <p class="text-xs text-slate-500">
+            Vous ne semblez pas vous trouver dans la ville sélectionnée (<span class="text-cyan-600 font-bold">{{ selectedCityName }}</span>).
+          </p>
+        </div>
+
+        <div class="rounded-2xl border border-white/50 bg-white/30 p-4 text-center text-xs font-bold leading-relaxed text-slate-500 shadow-sm">
+          <p>
+            Veuillez sélectionner la ville dans laquelle vous vous trouvez pour jouer aux énigmes correspondantes.<br/><br/>
+            Souhaitez-vous quand même lancer le jeu pour la ville de <span class="text-slate-800 font-black">{{ selectedCityName }}</span> ?
+          </p>
+        </div>
+
+        <div class="grid gap-3">
+          <button
+            @click="confirmAndStart(true)"
+            class="w-full py-4 rounded-2xl bg-gradient-to-br from-cyan-400 to-blue-500 text-xs font-extrabold uppercase tracking-wider text-white shadow-md transition active:scale-95"
+          >
+            Confirmer et démarrer quand même 🚀
+          </button>
+          <button
+            @click="showProximityConfirmModal = false"
+            class="w-full py-4 rounded-2xl bg-white/40 border border-white/50 text-xs font-black uppercase tracking-wider text-slate-600 shadow-sm transition active:scale-95"
+          >
+            Choisir une autre ville 
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Notification Toasts (Centré en haut de l'écran) -->
+    <div class="fixed top-5 left-1/2 -translate-x-1/2 z-50 space-y-3 max-w-md w-[90%] pointer-events-none">
+      <div
+        v-for="notif in notifications"
+        :key="notif.id"
+        class="pointer-events-auto w-full overflow-hidden rounded-2xl border border-white/50 bg-white/80 p-4 shadow-[0_15px_45px_rgba(163,177,198,0.25)] backdrop-blur-md flex items-center gap-3 animate-in slide-in-from-top-4 duration-300 text-slate-700"
+      >
+        <span v-if="notif.type === 'success'" class="text-emerald-500 text-lg">✔️</span>
+        <span v-else-if="notif.type === 'error'" class="text-red-500 text-lg">⚠️</span>
+        <span v-else class="text-cyan-500 text-lg">💡</span>
+        <p class="text-xs font-bold leading-relaxed">{{ notif.message }}</p>
+      </div>
+    </div>
+  </PlayerLayout>
 </template>
 
 
